@@ -174,22 +174,32 @@
                 Notification.requestPermission();
             }
 
-            // 1. Auth Guard
+            // 1. Zero-Trust Auth Guard (P0)
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
                 window.location.href = 'connexion.html';
                 return;
             }
 
-            orgId = session.user.id;
-            
-            // Check privilège (Si vous avez implémenté public.is_admin())
-            const type = session.user.user_metadata?.account_type;
-            if (type !== 'admin' && type !== 'organizer') {
-                alert("Accès strictement réservé aux Organisateurs ou Administrateurs.");
+            function getRoleFromJWT(token) {
+                try {
+                const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+                const payload = JSON.parse(atob(base64));
+                return payload.user_role || 'user';
+                } catch (e) {
+                return 'user';
+                }
+            }
+
+            const role = getRoleFromJWT(session.access_token);
+            if (!['admin', 'organizer'].includes(role)) {
+                document.documentElement.innerHTML = '';
+                window.stop();
                 window.location.href = 'index.html';
                 return;
             }
+
+            orgId = session.user.id;
 
             document.getElementById('loader').style.display = 'none';
 

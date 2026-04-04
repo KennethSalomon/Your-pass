@@ -29,6 +29,19 @@ async function initLayout() {
     // P0: Zero-Trust RBAC - Read role from JWT Claim, not metadata
     role = getRoleFromToken(session.access_token);
     
+    // Audit: Detect if Custom Access Token Hook is missing
+    const jwtHasRoleClaim = session.access_token.split('.').length === 3 &&
+      (() => { try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).user_role !== undefined; } catch(e) { return false; } })();
+
+    if (!jwtHasRoleClaim) {
+      console.warn('[YP Security] Le claim user_role est absent du JWT. Le hook custom_access_token_hook n\'est probablement pas activé dans Supabase Dashboard (Auth → Hooks). Le RBAC est inopérant.');
+      const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+      if (protectedRoutes[currentPath]) {
+        document.documentElement.innerHTML = '<div style="background:#1a1133; color:white; height:100vh; display:flex; align-items:center; justify-content:center; font-family:sans-serif; text-align:center; padding:20px;"><div><h1 style="color:#7C3AED;">🛡️ YourPass Security</h1><p>Erreur de configuration : contactez l\'administrateur. [YP-HOOK-001]</p></div></div>';
+        return;
+      }
+    }
+    
     userData = {
       id: session.user.id,
       email: session.user.email,

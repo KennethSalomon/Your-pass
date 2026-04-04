@@ -1,3 +1,5 @@
+import './style.css';
+
 /* ============================================
    YOURPASS BÉNIN — main.js
    Interactions, animations, état global

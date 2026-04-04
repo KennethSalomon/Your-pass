@@ -13,9 +13,11 @@ export default defineConfig({
         paiement: resolve(__dirname, 'paiement.html'),
         connexion: resolve(__dirname, 'connexion.html'),
         events: resolve(__dirname, 'events.html'),
+        eventDetail: resolve(__dirname, 'event-detail.html'),
         scanner: resolve(__dirname, 'scanner.html'),
         success: resolve(__dirname, 'success.html'),
         contact: resolve(__dirname, 'contact.html'),
+        ads: resolve(__dirname, 'ads.html'),
       }
     }
   },

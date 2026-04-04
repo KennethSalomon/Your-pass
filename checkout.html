@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Paiement - YourPass</title>
     <script src="https://unpkg.com/scrollreveal"></script>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/profile.css">
-    <link rel="stylesheet" href="logo-fix.css">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/main.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/responsive-fix.css">
 </head>
+
 <body>
     <!-- Navigation -->
-   
+
 
     <!-- Checkout Content -->
     <main class="checkout-main">
@@ -58,7 +58,7 @@
                                     <input type="email" name="email" required placeholder="jean.dupont@email.com">
                                 </div>
                             </div>
-                            
+
                             <div class="form-row">
                                 <div class="form-group">
                                     <label>Téléphone *</label>
@@ -87,7 +87,7 @@
                     <!-- Step 2: Payment -->
                     <div class="form-section" id="paymentSection">
                         <h2>Méthode de paiement</h2>
-                        
+
                         <!-- Payment Method Selection -->
                         <div class="payment-methods">
                             <div class="payment-method active" onclick="selectPaymentMethod('card')">
@@ -100,7 +100,7 @@
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div class="payment-method" onclick="selectPaymentMethod('mobile')">
                                 <input type="radio" name="paymentMethod" value="mobile">
                                 <div class="method-content">
@@ -118,9 +118,10 @@
                             <form id="cardPaymentForm" onsubmit="processPayment(event)">
                                 <div class="form-group">
                                     <label>Numéro de carte *</label>
-                                    <input type="text" name="cardNumber" required placeholder="1234 5678 9012 3456" maxlength="19">
+                                    <input type="text" name="cardNumber" required placeholder="1234 5678 9012 3456"
+                                        maxlength="19">
                                 </div>
-                                
+
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label>Date d'expiration *</label>
@@ -156,7 +157,7 @@
                                         <option value="orange">Orange Money</option>
                                     </select>
                                 </div>
-                                
+
                                 <div class="form-group">
                                     <label>Numéro de téléphone *</label>
                                     <input type="tel" name="mobileNumber" required placeholder="+229 XX XX XX XX">
@@ -179,7 +180,7 @@
                             <div class="success-icon">✅</div>
                             <h2>Paiement réussi !</h2>
                             <p>Vos billets ont été achetés avec succès. Un email de confirmation vous a été envoyé.</p>
-                            
+
                             <div class="order-summary">
                                 <h3>Récapitulatif de la commande</h3>
                                 <div id="confirmationDetails">
@@ -198,7 +199,7 @@
                 <!-- Right Column - Order Summary -->
                 <div class="order-summary-sidebar">
                     <h3>Récapitulatif de la commande</h3>
-                    
+
                     <div id="eventSummary">
                         <!-- Will be populated by JavaScript -->
                     </div>
@@ -293,7 +294,7 @@
     <script src="js/main.js"></script>
     <script src="supabase-auth.js"></script>
     <script src="js/profile.js"></script>
-<script type="module">
+    <script type="module">
         import { supabase } from './supabase-client.js';
 
         // Checkout Page JavaScript
@@ -308,7 +309,7 @@
         const requestedQty = parseInt(urlParams.get('qty') || '1');
 
         // Initialize checkout page
-        window.addEventListener('DOMContentLoaded', function() {
+        window.addEventListener('DOMContentLoaded', function () {
             loadOrderData();
             setupFormValidation();
             setupCardFormatting();
@@ -326,13 +327,13 @@
                 // Si typeId est fourni on prend ce ticket type, sinon le premier trouvé / standard
                 let query = supabase.from('events').select('*, ticket_types(id, name, price)').eq('id', eventId).single();
                 const { data: ev, error } = await query;
-                
+
                 if (error || !ev) throw error;
 
-                const ticketType = typeId 
-                    ? ev.ticket_types.find(t => t.id === typeId) 
+                const ticketType = typeId
+                    ? ev.ticket_types.find(t => t.id === typeId)
                     : ev.ticket_types[0];
-                
+
                 if (!ticketType) throw new Error("Aucun type de billet disponible");
 
                 orderData = {
@@ -342,7 +343,7 @@
                         venue: ev.venue,
                         location: ev.location,
                         date: ev.event_date,
-                        time: ev.event_date ? new Date(ev.event_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '20:00'
+                        time: ev.event_date ? new Date(ev.event_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '20:00'
                     },
                     ticketType: ticketType.name,
                     ticketTypeId: ticketType.id,
@@ -363,7 +364,7 @@
         function displayOrderSummary() {
             const eventSummary = document.getElementById('eventSummary');
             const confirmationDetails = document.getElementById('confirmationDetails');
-            
+
             const summaryHTML = `
                 <div class="summary-event">
                     <h4>${orderData.event.title}</h4>
@@ -382,7 +383,7 @@
                     </div>
                 </div>
             `;
-            
+
             eventSummary.innerHTML = summaryHTML;
             confirmationDetails.innerHTML = summaryHTML;
         }
@@ -394,12 +395,12 @@
             const serviceFee = Math.round(unitPrice * quantity * 0.05); // 5% service fee
             const subtotal = unitPrice * quantity;
             const total = subtotal + serviceFee - discountAmount;
-            
+
             document.getElementById('unitPrice').textContent = formatPrice(unitPrice);
             document.getElementById('quantity').textContent = quantity;
             document.getElementById('serviceFee').textContent = formatPrice(serviceFee);
             document.getElementById('totalPrice').textContent = formatPrice(total);
-            
+
             if (discountAmount > 0) {
                 document.getElementById('discountRow').style.display = 'flex';
                 document.getElementById('discount').textContent = `-${formatPrice(discountAmount)}`;
@@ -407,27 +408,27 @@
         }
 
         // Navigate between steps
-        window.goToStep = function(step) {
+        window.goToStep = function (step) {
             // Validate current step before proceeding
             if (step > currentStep) {
                 if (!validateCurrentStep()) {
                     return;
                 }
             }
-            
+
             // Update progress bar
             document.querySelectorAll('.progress-step').forEach(el => el.classList.remove('active'));
             for (let i = 1; i <= step; i++) {
                 document.getElementById(`step${i}`).classList.add('active');
             }
-            
+
             // Update form sections
             document.querySelectorAll('.form-section').forEach(el => el.classList.remove('active'));
-            
+
             if (step === 1) document.getElementById('infoSection').classList.add('active');
             else if (step === 2) document.getElementById('paymentSection').classList.add('active');
             else if (step === 3) document.getElementById('confirmationSection').classList.add('active');
-            
+
             currentStep = step;
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -442,39 +443,39 @@
         }
 
         // Select payment method
-        window.selectPaymentMethod = function(method) {
+        window.selectPaymentMethod = function (method) {
             selectedPaymentMethod = method;
-            
+
             // Update radio buttons
             document.querySelectorAll('input[name="paymentMethod"]').forEach(radio => {
                 radio.checked = radio.value === method;
             });
-            
+
             // Update payment forms
             document.querySelectorAll('.payment-method').forEach(el => el.classList.remove('active'));
             // This needs to be robust via query or event
-            if(window.event && window.event.target) {
-               const el = window.event.target.closest('.payment-method');
-               if (el) el.classList.add('active');
+            if (window.event && window.event.target) {
+                const el = window.event.target.closest('.payment-method');
+                if (el) el.classList.add('active');
             }
-            
+
             document.querySelectorAll('.payment-form').forEach(form => form.classList.remove('active'));
             if (method === 'card') document.getElementById('cardForm').classList.add('active');
             else if (method === 'mobile') document.getElementById('mobileForm').classList.add('active');
         }
 
         // Process payment securely with DB
-        window.processPayment = async function(event) {
+        window.processPayment = async function (event) {
             event.preventDefault();
-            
+
             const button = event.target.querySelector('button[type="submit"]');
             const buttonText = button.querySelector('.button-text');
             const loading = button.querySelector('.loading');
-            
+
             button.disabled = true;
             buttonText.style.display = 'none';
             loading.style.display = 'inline-block';
-            
+
             try {
                 // Check if user is logged in
                 const { data: { session } } = await supabase.auth.getSession();
@@ -486,7 +487,7 @@
 
                 // Retrieve form info
                 const formData = new FormData(document.getElementById('infoForm'));
-                
+
                 // Construct total
                 const totalAmount = getTotalAmount();
                 const serviceFee = Math.round(orderData.unitPrice * orderData.quantity * 0.05);
@@ -517,13 +518,13 @@
                 // --- INTEGRATION FEDAPAY SANDBOX ICI ---
                 // En production, on utiliserait le widget FedaPay avec le totalAmount
                 // Pour notre simulateur, on redirige directement vers webhook avec le txId
-                
+
                 // Au lieu du webhook (car nous n'avons pas déployé l'Edge Function), faisons avancer artificiellement
                 // en redirigeant vers paiement.html avec notre mockTxId (normalement, FedaPay fait cette redirection 
                 // et déclenche le Webhook Deno sur FedaPay Event, mais pour tester coté client on triche si pas d'Edge function dispo)
-                
+
                 // TODO: Webhook real logic
-                
+
                 setTimeout(() => {
                     window.location.href = `paiement.html?id=${mockTxId}&status=approved`;
                 }, 1000);
@@ -538,28 +539,38 @@
         }
 
         // Apply promo code
-        window.applyPromoCode = function() {
-            const promoCode = document.getElementById('promoCode').value.trim().toUpperCase();
-            
+        window.applyPromoCode = async function () {
+            const promoCodeInput = document.getElementById('promoCode');
+            const promoCode = promoCodeInput.value.trim().toUpperCase();
+
             if (!promoCode) {
                 showPromoMessage('Veuillez entrer un code promo', 'error');
                 return;
             }
-            
-            // Mock promo codes
-            const promoCodes = {
-                'WELCOME10': 0.1,
-                'EVENT20': 0.2,
-                'SPECIAL15': 0.15
-            };
-            
-            if (promoCodes[promoCode]) {
-                const discountPercent = promoCodes[promoCode];
+
+            try {
+                // Validation sécurisée en interrogeant directement la table promo_codes
+                const { data, error } = await supabase
+                    .from('promo_codes')
+                    .select('discount_percent')
+                    .eq('code', promoCode)
+                    .eq('active', true)
+                    .single();
+
+                if (error || !data) {
+                    console.error("Promo error:", error);
+                    showPromoMessage('Code promo invalide ou expiré', 'error');
+                    return;
+                }
+
+                const discountPercent = data.discount_percent;
                 discountAmount = Math.round((orderData.unitPrice * orderData.quantity) * discountPercent);
                 calculateTotalPrice();
                 showPromoMessage(`Code appliqué ! ${discountPercent * 100}% de réduction`, 'success');
-            } else {
-                showPromoMessage('Code promo invalide', 'error');
+                promoCodeInput.disabled = true; // Verrouiller après application
+            } catch (err) {
+                console.error("Promo error", err);
+                showPromoMessage('Erreur lors de la validation du code', 'error');
             }
         }
 
@@ -568,7 +579,7 @@
             const promoMessage = document.getElementById('promoMessage');
             promoMessage.textContent = message;
             promoMessage.className = `promo-message ${type}`;
-            
+
             setTimeout(() => {
                 promoMessage.textContent = '';
                 promoMessage.className = 'promo-message';
@@ -590,7 +601,7 @@
             // Add real-time validation
             const inputs = document.querySelectorAll('input[required]');
             inputs.forEach(input => {
-                input.addEventListener('blur', function() {
+                input.addEventListener('blur', function () {
                     if (this.value.trim() === '') {
                         this.classList.add('error');
                     } else {
@@ -605,17 +616,17 @@
             // Card number formatting
             const cardNumberInput = document.querySelector('input[name="cardNumber"]');
             if (cardNumberInput) {
-                cardNumberInput.addEventListener('input', function(e) {
+                cardNumberInput.addEventListener('input', function (e) {
                     let value = e.target.value.replace(/\s/g, '');
                     let formattedValue = value.match(/.{1,4}/g)?.join(' ') || value;
                     e.target.value = formattedValue;
                 });
             }
-            
+
             // Expiry date formatting
             const expiryInput = document.querySelector('input[name="expiry"]');
             if (expiryInput) {
-                expiryInput.addEventListener('input', function(e) {
+                expiryInput.addEventListener('input', function (e) {
                     let value = e.target.value.replace(/\D/g, '');
                     if (value.length >= 2) {
                         value = value.slice(0, 2) + '/' + value.slice(2, 4);
@@ -623,11 +634,11 @@
                     e.target.value = value;
                 });
             }
-            
+
             // CVV validation
             const cvvInput = document.querySelector('input[name="cvv"]');
             if (cvvInput) {
-                cvvInput.addEventListener('input', function(e) {
+                cvvInput.addEventListener('input', function (e) {
                     e.target.value = e.target.value.replace(/\D/g, '');
                 });
             }
@@ -655,10 +666,10 @@
 
         function formatEventDate(dateString) {
             const date = new Date(dateString);
-            return date.toLocaleDateString('fr-FR', { 
-                day: 'numeric', 
-                month: 'long', 
-                year: 'numeric' 
+            return date.toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
             });
         }
     </script>
@@ -1042,6 +1053,7 @@
                 opacity: 0;
                 transform: translateY(10px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
@@ -1084,6 +1096,7 @@
             }
         }
     </style>
-  <script type="module" src="layout.js"></script>
+    <script type="module" src="layout.js"></script>
 </body>
+
 </html>

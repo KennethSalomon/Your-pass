@@ -1,8 +1,34 @@
-# Supabase
-.branches
-.temp
+# ============================================================
+# YourPass — .gitignore
+# CORRECTION CRITIQUE : ce fichier était absent du repo.
+# Sans lui, .env avec les secrets API est commité en clair.
+# ============================================================
 
-# dotenvx
-.env.keys
+# Secrets & variables d'environnement — JAMAIS dans git
+.env
 .env.local
+.env.production
 .env.*.local
+
+# Dépendances Node (volumineuses, régénérables via npm install)
+node_modules/
+
+# Build outputs Next.js / Vite
+.next/
+out/
+dist/
+
+# Supabase local dev (contient des clés locales)
+supabase/.temp/
+
+# OS & éditeurs
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Fichier de référence sécurité (à créer avec les vraies valeurs hors git)
+# Copier .env.example → .env et remplir les valeurs

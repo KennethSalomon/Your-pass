@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,10 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="css/responsive-fix.css">
+  <link rel="stylesheet" href="/style.css">
   <style>
-    .auth-visual-content { text-align: center; position: relative; z-index: 1; }
+    .auth-visual-content {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
     .auth-visual::before {
       content: '';
       position: absolute;
@@ -18,9 +23,10 @@
       left: 10%;
       width: 60%;
       height: 60%;
-      background: radial-gradient(circle, rgba(124,58,237,.35) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(124, 58, 237, .35) 0%, transparent 70%);
       border-radius: 50%;
     }
+
     .auth-visual::after {
       content: '';
       position: absolute;
@@ -28,27 +34,40 @@
       right: 15%;
       width: 40%;
       height: 40%;
-      background: radial-gradient(circle, rgba(245,158,11,.2) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(245, 158, 11, .2) 0%, transparent 70%);
       border-radius: 50%;
     }
+
     .feature-pill {
       display: flex;
       align-items: center;
       gap: 12px;
-      background: rgba(255,255,255,.08);
-      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .12);
       border-radius: 50px;
       padding: 10px 18px;
       margin-bottom: 12px;
       text-align: left;
     }
-    .feature-pill .icon { font-size: 1.2rem; }
-    .feature-pill .text { font-size: .85rem; font-weight: 500; }
-    .social-login { display: flex; gap: 10px; }
+
+    .feature-pill .icon {
+      font-size: 1.2rem;
+    }
+
+    .feature-pill .text {
+      font-size: .85rem;
+      font-weight: 500;
+    }
+
+    .social-login {
+      display: flex;
+      gap: 10px;
+    }
+
     .social-login-btn {
       flex: 1;
-      background: rgba(255,255,255,.06);
-      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .1);
       border-radius: var(--radius-sm);
       padding: 11px;
       text-align: center;
@@ -62,20 +81,38 @@
       justify-content: center;
       gap: 8px;
     }
-    .social-login-btn:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); }
-    .pwd-toggle { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: none; color: var(--text-dim); cursor: pointer; font-size: .9rem; }
-    .input-wrap-pass { position: relative; }
+
+    .social-login-btn:hover {
+      background: rgba(255, 255, 255, .1);
+      border-color: rgba(255, 255, 255, .2);
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: .9rem;
+    }
+
+    .input-wrap-pass {
+      position: relative;
+    }
 
     /* Account Toggle styles */
     .account-toggle {
       display: flex;
-      background: rgba(255,255,255,0.05);
+      background: rgba(255, 255, 255, 0.05);
       border-radius: 50px;
       padding: 4px;
       margin-top: 8px;
       position: relative;
       border: 1px solid var(--card-border);
     }
+
     .account-btn {
       flex: 1;
       padding: 10px;
@@ -91,280 +128,381 @@
       justify-content: center;
       gap: 8px;
     }
-    .account-btn.active { color: white; }
+
+    .account-btn.active {
+      color: white;
+    }
+
     .toggle-slider {
       position: absolute;
-      top: 4px; left: 4px; bottom: 4px;
+      top: 4px;
+      left: 4px;
+      bottom: 4px;
       width: calc(50% - 4px);
       background: var(--primary);
       border-radius: 50px;
       transition: var(--transition);
-      box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
     }
+
     .account-toggle[data-selected="organizer"] .toggle-slider {
       transform: translateX(100%);
       background: var(--accent);
-      box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
     }
-    .account-toggle[data-selected="organizer"] .account-btn.organizer-btn { color: var(--dark); }
+
+    .account-toggle[data-selected="organizer"] .account-btn.organizer-btn {
+      color: var(--dark);
+    }
+
+    /* Info box pour la demande organisateur */
+    .organizer-info-box {
+      display: none;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .account-toggle[data-selected="organizer"]~.organizer-info-box {
+      display: block;
+    }
   </style>
 </head>
+
 <body>
 
-<div class="auth-container" style="min-height:100vh;">
+  <div class="auth-container" style="min-height:100vh;">
 
-  <!-- LEFT VISUAL -->
-  <div class="auth-visual">
-    <div class="auth-visual-content">
-      <div class="nav-logo" style="font-size:1.8rem; justify-content:center; margin-bottom:48px;">
-        <div class="logo-icon" style="width:44px;height:44px;font-size:1.2rem;">🎫</div>
-        <span>Your<span style="color:var(--accent)">Pass</span></span>
-      </div>
-
-      <h2 style="margin-bottom:16px; font-size:1.8rem;">
-        Vos moments <br><span class="text-gradient">sans limite</span>
-      </h2>
-      <p style="margin-bottom:40px; font-size:.95rem; line-height:1.7; opacity:.8;">
-        La billetterie intelligente du Bénin. Achetez, gérez, revendez — en toute liberté.
-      </p>
-
-      <div style="max-width:300px; margin:0 auto; text-align:left;">
-        <div class="feature-pill"><span class="icon">🔐</span><span class="text">QR codes anti-fraude</span></div>
-        <div class="feature-pill"><span class="icon">💸</span><span class="text">Remboursement J-2 garanti</span></div>
-        <div class="feature-pill"><span class="icon">🔄</span><span class="text">Bourse de revente sécurisée</span></div>
-        <div class="feature-pill"><span class="icon">📊</span><span class="text">Dashboard organisateur temps réel</span></div>
-      </div>
-
-      <!-- DECORATIVE TICKET -->
-      <div style="position:absolute; bottom:40px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:16px 20px; width:260px; text-align:left; backdrop-filter:blur(10px);">
-        <div style="font-size:.72rem; color:rgba(255,255,255,.5); margin-bottom:2px;">🎫 Billet YourPass</div>
-        <div style="font-weight:700; font-size:.9rem; margin-bottom:4px;">Cotonou Sound Festival</div>
-        <div style="font-size:.75rem; color:rgba(255,255,255,.6);">15 Mars 2025 · 20:00 · Standard</div>
-        <div style="margin-top:8px; display:flex; align-items:center; gap:6px;">
-          <span style="width:8px; height:8px; background:var(--success); border-radius:50%; display:inline-block;"></span>
-          <span style="font-size:.72rem; color:var(--success);">Billet valide</span>
+    <!-- LEFT VISUAL -->
+    <div class="auth-visual">
+      <div class="auth-visual-content">
+        <div class="nav-logo" style="font-size:1.8rem; justify-content:center; margin-bottom:48px;">
+          <div class="logo-icon" style="width:44px;height:44px;font-size:1.2rem;">🎫</div>
+          <span>Your<span style="color:var(--accent)">Pass</span></span>
         </div>
+
+        <h2 style="margin-bottom:16px; font-size:1.8rem;">
+          Vos moments <br><span class="text-gradient">sans limite</span>
+        </h2>
+        <p style="margin-bottom:40px; font-size:.95rem; line-height:1.7; opacity:.8;">
+          La billetterie intelligente du Bénin. Achetez, gérez, revendez — en toute liberté.
+        </p>
+
+        <div style="max-width:300px; margin:0 auto; text-align:left;">
+          <div class="feature-pill"><span class="icon">🔐</span><span class="text">QR codes anti-fraude</span></div>
+          <div class="feature-pill"><span class="icon">💸</span><span class="text">Remboursement J-2 garanti</span>
+          </div>
+          <div class="feature-pill"><span class="icon">🔄</span><span class="text">Bourse de revente sécurisée</span>
+          </div>
+          <div class="feature-pill"><span class="icon">📊</span><span class="text">Dashboard organisateur temps
+              réel</span></div>
+        </div>
+
+        <!-- DECORATIVE TICKET -->
+        <div
+          style="position:absolute; bottom:40px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:16px 20px; width:260px; text-align:left; backdrop-filter:blur(10px);">
+          <div style="font-size:.72rem; color:rgba(255,255,255,.5); margin-bottom:2px;">🎫 Billet YourPass</div>
+          <div style="font-weight:700; font-size:.9rem; margin-bottom:4px;">Cotonou Sound Festival</div>
+          <div style="font-size:.75rem; color:rgba(255,255,255,.6);">15 Mars 2025 · 20:00 · Standard</div>
+          <div style="margin-top:8px; display:flex; align-items:center; gap:6px;">
+            <span
+              style="width:8px; height:8px; background:var(--success); border-radius:50%; display:inline-block;"></span>
+            <span style="font-size:.72rem; color:var(--success);">Billet valide</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT FORM -->
+    <div class="auth-form-side">
+      <div class="auth-form-wrap">
+
+        <div style="margin-bottom:32px;">
+          <h2 style="margin-bottom:6px;">Bienvenue 👋</h2>
+          <p style="font-size:.9rem;">Connectez-vous ou créez votre compte YourPass.</p>
+        </div>
+
+        <!-- TABS -->
+        <div class="auth-tabs" data-tabs>
+          <div class="auth-tab active" data-tab="login" onclick="switchTab('login')">Se connecter</div>
+          <div class="auth-tab" data-tab="register" onclick="switchTab('register')">Créer un compte</div>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <div id="form-login">
+          <div class="social-login" style="margin-bottom:20px;">
+            <button class="social-login-btn" onclick="socialLogin('Google')">
+              <i class="fa-brands fa-google"></i> Google
+            </button>
+            <button class="social-login-btn" onclick="socialLogin('Facebook')">
+              <i class="fa-brands fa-facebook-f"></i> Facebook
+            </button>
+          </div>
+          <div class="divider"><span>ou avec votre email</span></div>
+
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="input-plain" id="login-email" placeholder="koffi@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <div class="input-wrap-pass">
+              <input type="password" class="input-plain" id="login-pwd" placeholder="••••••••" />
+              <button class="pwd-toggle" type="button" onclick="togglePwd('login-pwd', this)">👁</button>
+            </div>
+          </div>
+          <div style="text-align:right; margin-top:-8px; margin-bottom:20px;">
+            <a href="#" style="font-size:.83rem; color:var(--primary-light);">Mot de passe oublié ?</a>
+          </div>
+          <button class="btn btn-primary btn-lg" style="width:100%; justify-content:center;" onclick="handleLogin()">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Se connecter
+          </button>
+        </div>
+
+        <!-- REGISTER FORM -->
+        <div id="form-register" style="display:none;">
+          <div class="social-login" style="margin-bottom:20px;">
+            <button class="social-login-btn" onclick="socialLogin('Google')">
+              <i class="fa-brands fa-google"></i> Google
+            </button>
+            <button class="social-login-btn" onclick="socialLogin('Facebook')">
+              <i class="fa-brands fa-facebook-f"></i> Facebook
+            </button>
+          </div>
+          <div class="divider"><span>ou avec votre email</span></div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+            <div class="form-group">
+              <label>Prénom</label>
+              <input type="text" class="input-plain" id="reg-prenom" placeholder="Koffi" />
+            </div>
+            <div class="form-group">
+              <label>Nom</label>
+              <input type="text" class="input-plain" id="reg-nom" placeholder="Mensah" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="input-plain" id="reg-email" placeholder="koffi@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Téléphone</label>
+            <div style="display:flex; gap:8px;">
+              <select class="input-plain" style="width:90px; flex-shrink:0;">
+                <option>🇧🇯 +229</option>
+                <option>🇳🇬 +234</option>
+                <option>🇨🇮 +225</option>
+              </select>
+              <input type="tel" class="input-plain" placeholder="90 00 00 00" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <div class="input-wrap-pass">
+              <input type="password" class="input-plain" id="reg-pwd" placeholder="Min. 8 caractères" />
+              <button class="pwd-toggle" type="button" onclick="togglePwd('reg-pwd', this)">👁</button>
+            </div>
+          </div>
+
+          <!-- Type de compte -->
+          <!--
+          [FIX CRITIQUE] Ce sélecteur est maintenant purement informatif/UX.
+          La valeur choisie ici N'EST PLUS transmise à Supabase signUp().
+          Le rôle est toujours créé à 'user' côté serveur (handle_new_user trigger).
+          Si l'utilisateur souhaite devenir organisateur, une demande de vérification
+          est envoyée et traitée par un admin via promote_user_role().
+        -->
+          <div class="form-group">
+            <label>Je souhaite...</label>
+            <div class="account-toggle" id="account-toggle" data-selected="user">
+              <div class="toggle-slider"></div>
+              <div class="account-btn active user-btn" onclick="selectAccount('user')">
+                <span>👤 Acheter des billets</span>
+              </div>
+              <div class="account-btn organizer-btn" onclick="selectAccount('organizer')">
+                <span>🎪 Organiser des événements</span>
+              </div>
+            </div>
+            <!--
+            Message informatif affiché si l'utilisateur sélectionne "Organisateur".
+            Son compte sera créé comme 'user' et une demande d'activation organisateur
+            sera soumise pour vérification par l'équipe YourPass.
+          -->
+            <div class="organizer-info-box">
+              📋 Votre compte sera créé en tant que participant. Une demande d'activation
+              de votre espace organisateur sera soumise à notre équipe pour vérification
+              (réponse sous 24-48h). Vous serez notifié par email.
+            </div>
+          </div>
+
+          <label class="filter-check"
+            style="font-size:.8rem; color:var(--text-muted); margin-bottom:20px; gap:8px; align-items:flex-start;">
+            <input type="checkbox" id="reg-cgu" style="margin-top:2px;">
+            <span>J'accepte les <a href="#" style="color:var(--primary-light);">Conditions d'utilisation</a> et la <a
+                href="#" style="color:var(--primary-light);">politique de confidentialité</a>.</span>
+          </label>
+
+          <button class="btn btn-accent btn-lg" style="width:100%; justify-content:center;" onclick="doRegister()">
+            <i class="fa-solid fa-user-plus"></i> Créer mon compte
+          </button>
+        </div>
+
+        <p style="text-align:center; font-size:.78rem; color:var(--text-dim); margin-top:28px;">
+          <a href="index.html" style="color:var(--text-dim);"><i class="fa-solid fa-arrow-left"></i> Retour à
+            l'accueil</a>
+        </p>
       </div>
     </div>
   </div>
 
-  <!-- RIGHT FORM -->
-  <div class="auth-form-side">
-    <div class="auth-form-wrap">
+  <script type="module" src="/main.js"></script>
+  <script type="module">
+    import { supabase } from './supabase-client.js';
 
-      <div style="margin-bottom:32px;">
-        <h2 style="margin-bottom:6px;">Bienvenue 👋</h2>
-        <p style="font-size:.9rem;">Connectez-vous ou créez votre compte YourPass.</p>
-      </div>
+    // [FIX] accountType est maintenant une préférence UX déclarative uniquement.
+    // Elle n'est PAS transmise dans les métadonnées Supabase signUp().
+    // Le handle_new_user() trigger assigne toujours 'user' côté serveur.
+    let accountType = 'user';
 
-      <!-- TABS -->
-      <div class="auth-tabs" data-tabs>
-        <div class="auth-tab active" data-tab="login" onclick="switchTab('login')">Se connecter</div>
-        <div class="auth-tab" data-tab="register" onclick="switchTab('register')">Créer un compte</div>
-      </div>
+    window.switchTab = function (tab) {
+      document.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
+    };
 
-      <!-- LOGIN FORM -->
-      <div id="form-login">
-        <div class="social-login" style="margin-bottom:20px;">
-          <button class="social-login-btn" onclick="socialLogin('Google')">
-            <i class="fa-brands fa-google"></i> Google
-          </button>
-          <button class="social-login-btn" onclick="socialLogin('Facebook')">
-            <i class="fa-brands fa-facebook-f"></i> Facebook
-          </button>
-        </div>
-        <div class="divider"><span>ou avec votre email</span></div>
+    window.togglePwd = function (id, btn) {
+      const input = document.getElementById(id);
+      if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+      else { input.type = 'password'; btn.textContent = '👁'; }
+    };
 
-        <div class="form-group">
-          <label>Email</label>
-          <input type="email" class="input-plain" id="login-email" placeholder="koffi@email.com" />
-        </div>
-        <div class="form-group">
-          <label>Mot de passe</label>
-          <div class="input-wrap-pass">
-            <input type="password" class="input-plain" id="login-pwd" placeholder="••••••••" />
-            <button class="pwd-toggle" type="button" onclick="togglePwd('login-pwd', this)">👁</button>
-          </div>
-        </div>
-        <div style="text-align:right; margin-top:-8px; margin-bottom:20px;">
-          <a href="#" style="font-size:.83rem; color:var(--primary-light);">Mot de passe oublié ?</a>
-        </div>
-        <button class="btn btn-primary btn-lg" style="width:100%; justify-content:center;" onclick="handleLogin()">
-          <i class="fa-solid fa-arrow-right-to-bracket"></i> Se connecter
-        </button>
-      </div>
+    window.selectAccount = function (type) {
+      accountType = type;
+      const toggle = document.getElementById('account-toggle');
+      toggle.setAttribute('data-selected', type);
 
-      <!-- REGISTER FORM -->
-      <div id="form-register" style="display:none;">
-        <div class="social-login" style="margin-bottom:20px;">
-          <button class="social-login-btn" onclick="socialLogin('Google')">
-            <i class="fa-brands fa-google"></i> Google
-          </button>
-          <button class="social-login-btn" onclick="socialLogin('Facebook')">
-            <i class="fa-brands fa-facebook-f"></i> Facebook
-          </button>
-        </div>
-        <div class="divider"><span>ou avec votre email</span></div>
+      document.querySelectorAll('.account-btn').forEach(btn => {
+        btn.classList.toggle('active',
+          (type === 'user' && btn.classList.contains('user-btn')) ||
+          (type === 'organizer' && btn.classList.contains('organizer-btn'))
+        );
+      });
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
-          <div class="form-group">
-            <label>Prénom</label>
-            <input type="text" class="input-plain" id="reg-prenom" placeholder="Koffi" />
-          </div>
-          <div class="form-group">
-            <label>Nom</label>
-            <input type="text" class="input-plain" id="reg-nom" placeholder="Mensah" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Email</label>
-          <input type="email" class="input-plain" id="reg-email" placeholder="koffi@email.com" />
-        </div>
-        <div class="form-group">
-          <label>Téléphone</label>
-          <div style="display:flex; gap:8px;">
-            <select class="input-plain" style="width:90px; flex-shrink:0;">
-              <option>🇧🇯 +229</option>
-              <option>🇳🇬 +234</option>
-              <option>🇨🇮 +225</option>
-            </select>
-            <input type="tel" class="input-plain" placeholder="90 00 00 00" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Mot de passe</label>
-          <div class="input-wrap-pass">
-            <input type="password" class="input-plain" id="reg-pwd" placeholder="Min. 8 caractères" />
-            <button class="pwd-toggle" type="button" onclick="togglePwd('reg-pwd', this)">👁</button>
-          </div>
-        </div>
+      if (navigator.vibrate) navigator.vibrate(10);
+    };
 
-        <!-- Type de compte -->
-        <div class="form-group">
-          <label>Je suis un...</label>
-          <div class="account-toggle" id="account-toggle" data-selected="user">
-            <div class="toggle-slider"></div>
-            <div class="account-btn active user-btn" onclick="selectAccount('user')">
-              <span>👤 Participant</span>
-            </div>
-            <div class="account-btn organizer-btn" onclick="selectAccount('organizer')">
-              <span>🎪 Organisateur</span>
-            </div>
-          </div>
-        </div>
+    window.socialLogin = async function (provider) {
+      showToast(`Connexion via ${provider}...`, 'info');
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: provider.toLowerCase(),
+      });
+      if (error) {
+        showToast('Erreur: ' + error.message, 'error');
+      }
+    };
 
-        <label class="filter-check" style="font-size:.8rem; color:var(--text-muted); margin-bottom:20px; gap:8px; align-items:flex-start;">
-          <input type="checkbox" id="reg-cgu" style="margin-top:2px;">
-          <span>J'accepte les <a href="#" style="color:var(--primary-light);">Conditions d'utilisation</a> et la <a href="#" style="color:var(--primary-light);">politique de confidentialité</a>.</span>
-        </label>
+    window.handleLogin = async function () {
+      const email = document.getElementById('login-email').value.trim();
+      const pwd = document.getElementById('login-pwd').value;
+      if (!email || !pwd) { showToast('Remplissez tous les champs', 'error'); return; }
 
-        <button class="btn btn-accent btn-lg" style="width:100%; justify-content:center;" onclick="doRegister()">
-          <i class="fa-solid fa-user-plus"></i> Créer mon compte
-        </button>
-      </div>
+      showToast('Connexion en cours...', 'info');
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password: pwd });
 
-      <p style="text-align:center; font-size:.78rem; color:var(--text-dim); margin-top:28px;">
-        <a href="index.html" style="color:var(--text-dim);"><i class="fa-solid fa-arrow-left"></i> Retour à l'accueil</a>
-      </p>
-    </div>
-  </div>
-</div>
+      if (error) {
+        showToast('Erreur: ' + error.message, 'error');
+      } else {
+        // Stocker uniquement les données d'affichage non-sensibles (pas le rôle)
+        window.YP = window.YP || {};
+        window.YP.displayName = data.user.user_metadata?.first_name || 'Utilisateur';
+        showToast('🎉 Connecté avec succès !', 'success');
+        setTimeout(() => window.location.href = 'index.html', 1200);
+      }
+    };
 
-<script src="main.js"></script>
-<script type="module">
-  import { supabase } from './supabase-client.js';
+    window.doRegister = async function () {
+      const cgu = document.getElementById('reg-cgu');
+      const prenom = document.getElementById('reg-prenom').value.trim();
+      const nom = document.getElementById('reg-nom').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const pwd = document.getElementById('reg-pwd').value;
 
-  let accountType = 'user';
+      if (!cgu.checked) { showToast('Acceptez les CGU pour continuer', 'error'); return; }
+      if (!prenom || !email || !pwd) { showToast('Remplissez tous les champs obligatoires', 'error'); return; }
+      if (pwd.length < 8) { showToast('Le mot de passe doit contenir au moins 8 caractères', 'error'); return; }
 
-  window.switchTab = function(tab) {
-    document.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
-    document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
-    document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
-  };
+      showToast('Création du compte...', 'info');
 
-  window.togglePwd = function(id, btn) {
-    const input = document.getElementById(id);
-    if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
-    else { input.type = 'password'; btn.textContent = '👁'; }
-  };
+      // ══════════════════════════════════════════════════════════
+      // [FIX CRITIQUE] signUp() sans account_type dans les options.data
+      //
+      // AVANT (vulnérable) :
+      //   options: { data: { first_name, last_name, account_type: accountType } }
+      //   → Un attaquant modifie accountType = 'admin' → rôle admin obtenu.
+      //
+      // APRÈS (sécurisé) :
+      //   options: { data: { first_name, last_name } }  — account_type ABSENT
+      //   → Le trigger handle_new_user() assigne TOUJOURS 'user', peu importe ce qui est envoyé.
+      //   → L'élévation vers 'organizer' passe par promote_user_role() côté admin uniquement.
+      // ══════════════════════════════════════════════════════════
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: pwd,
+        options: {
+          data: {
+            first_name: prenom,
+            last_name: nom,
+            // NOTE : account_type intentionnellement absent.
+            // Le rôle sera forcé à 'user' par le trigger handle_new_user() côté serveur.
+          }
+        }
+      });
 
-  window.selectAccount = function(type) {
-    accountType = type;
-    const toggle = document.getElementById('account-toggle');
-    toggle.setAttribute('data-selected', type);
-    
-    document.querySelectorAll('.account-btn').forEach(btn => {
-      btn.classList.toggle('active', (type === 'user' && btn.classList.contains('user-btn')) || 
-                                     (type === 'organizer' && btn.classList.contains('organizer-btn')));
-    });
+      if (error) {
+        showToast('Erreur: ' + error.message, 'error');
+        return;
+      }
 
-    // Vibration feedback
-    if (navigator.vibrate) navigator.vibrate(10);
-  };
+      // Si l'utilisateur a demandé un compte organisateur, soumettre une demande de vérification
+      if (accountType === 'organizer' && data.user) {
+        await submitOrganizerRequest(data.user.id, prenom, nom, email);
+      }
 
-  window.socialLogin = async function(provider) {
-    showToast(`Connexion via ${provider}...`, 'info');
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: provider.toLowerCase(),
-    });
-    if (error) {
-      showToast('Erreur: ' + error.message, 'error');
-    }
-  };
+      showToast('🎉 Bienvenue sur YourPass ! Merci de vérifier votre email.', 'success');
 
-  window.handleLogin = async function() {
-    const email = document.getElementById('login-email').value;
-    const pwd = document.getElementById('login-pwd').value;
-    if (!email || !pwd) { showToast('Remplissez tous les champs', 'error'); return; }
-    
-    showToast('Connexion en cours...', 'info');
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email,
-      password: pwd,
-    });
+      // Redirection vers l'accueil dans tous les cas (le rôle organizer sera attribué après vérification)
+      setTimeout(() => window.location.href = 'index.html', 2000);
+    };
 
-    if (error) {
-      showToast('Erreur: ' + error.message, 'error');
-    } else {
-      YP.user = { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.first_name || 'User' };
-      YP.saveUser();
-      showToast('🎉 Connecté avec succès !', 'success');
-      setTimeout(() => window.location.href = 'index.html', 1200);
-    }
-  };
-
-  window.doRegister = async function() {
-    const cgu = document.getElementById('reg-cgu');
-    if (!cgu.checked) { showToast('Acceptez les CGU pour continuer', 'error'); return; }
-    const prenom = document.getElementById('reg-prenom').value;
-    const nom = document.getElementById('reg-nom').value;
-    const email = document.getElementById('reg-email').value;
-    const pwd = document.getElementById('reg-pwd').value;
-    if (!prenom || !email || !pwd) { showToast('Remplissez tous les champs obligatoires', 'error'); return; }
-    
-    showToast('Création du compte...', 'info');
-    const { data, error } = await supabase.auth.signUp({
-      email: email,
-      password: pwd,
-      options: {
-        data: {
+    // ──────────────────────────────────────────────────────────────
+    // Soumission d'une demande d'activation organisateur
+    // L'utilisateur reste 'user' jusqu'à validation manuelle par l'admin via promote_user_role()
+    // ──────────────────────────────────────────────────────────────
+    async function submitOrganizerRequest(userId, prenom, nom, email) {
+      try {
+        // Insérer une demande dans une table dédiée (à créer dans la migration)
+        // L'admin reçoit une notification et valide via le dashboard admin
+        await supabase.from('organizer_requests').insert({
+          user_id: userId,
           first_name: prenom,
           last_name: nom,
-          account_type: accountType
-        }
+          email: email,
+          status: 'pending',
+          requested_at: new Date().toISOString(),
+        });
+        showToast('📋 Votre demande d\'espace organisateur a été soumise.', 'info');
+      } catch (err) {
+        // Non-bloquant : la création du compte réussit même si la demande échoue
+        console.warn('[YP] Impossible de soumettre la demande organisateur:', err);
       }
-    });
-
-    if (error) {
-      showToast('Erreur: ' + error.message, 'error');
-    } else {
-      YP.user = { id: data.user?.id, name: prenom, email, type: accountType };
-      YP.saveUser();
-      showToast('🎉 Bienvenue sur YourPass ! Merci de vérifier votre email.', 'success');
-      setTimeout(() => window.location.href = accountType === 'organizer' ? 'ads.html' : 'index.html', 2000);
     }
-  };
-</script>
+  </script>
   <script type="module" src="layout.js"></script>
 </body>
+
 </html>

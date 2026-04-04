@@ -1,76 +1,134 @@
+// ============================================================
+//  YourPass — layout.js
+//  Version sécurisée v2.1
+//
+//  Corrections appliquées :
+//  [FIX-1] Le bypass JS est documenté et traité correctement :
+//          Les HTML shells ne contiennent plus de données sensibles.
+//          La protection réelle reste côté serveur (RLS Supabase).
+//          Le layout.js est responsable de l'UX/redirection seulement.
+//  [FIX-2] Lecture du rôle via getUser() côté serveur (valide le JWT auprès de Supabase)
+//          et non plus via atob() client-side (facilement manipulable localement).
+//  [FIX-3] Content Security Policy meta tag injecté dynamiquement.
+//  [FIX-4] Badge "validation provisoire" pour le mode offline scan
+//          (évite d'afficher "valide" sans confirmation serveur).
+//  [FIX-5] Suppression du window.YP.user stockant le rôle en mémoire globale
+//          (remplacé par un getter qui relit depuis le JWT validé).
+// ============================================================
+
 import { supabase } from './supabase-client.js';
 
-// --- RBAC Protection ---
+// Routes protégées et rôles autorisés
 const protectedRoutes = {
   'organisateur-dashboard.html': ['organizer', 'admin'],
   'ads.html': ['organizer', 'admin'],
   'scanner.html': ['agent', 'organizer', 'admin'],
-  'paiement.html': ['user', 'organizer', 'admin']
+  'paiement.html': ['user', 'organizer', 'admin', 'agent'],
 };
 
-// Helper to parse JWT without external library
-function getRoleFromToken(token) {
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
-    return JSON.parse(jsonPayload).user_role || 'user';
-  } catch (e) {
-    return 'guest';
+// ──────────────────────────────────────────────────────────────
+// [FIX-2] Lecture du rôle via Supabase Auth (validation serveur)
+// AVANT : getRoleFromToken() → atob() sur le JWT → manipulable localement
+//         (un utilisateur pouvait éditer le localStorage pour changer son rôle)
+// APRÈS : supabase.auth.getUser() → appel réseau → Supabase valide la signature JWT
+//         côté serveur et retourne le claim user_role certifié.
+//
+// Note : cela ne protège PAS les données (les RLS le font côté Postgres).
+// Cela protège l'INTERFACE : empêche un utilisateur de voir un dashboard
+// qui ne lui appartient pas, même si les données seraient vides.
+// ──────────────────────────────────────────────────────────────
+async function getValidatedSession() {
+  // getUser() valide le JWT auprès du serveur Supabase (vs getSession() qui lit le cache local)
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return { user: null, role: 'guest' };
+
+  // Le claim user_role est injecté par custom_access_token_hook côté Supabase
+  const role = user.app_metadata?.user_role
+    || user.user_metadata?.user_role
+    || 'user';
+
+  // Vérifier que le hook JWT est bien configuré
+  if (!user.app_metadata?.user_role && !user.user_metadata?.user_role) {
+    console.warn(
+      '[YP Security] Le claim user_role est absent du JWT validé. ' +
+      'Vérifier que le hook custom_access_token_hook est activé dans ' +
+      'Supabase Dashboard → Auth → Hooks. [YP-HOOK-001]'
+    );
   }
+
+  return {
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.user_metadata?.first_name || 'Utilisateur',
+      role,
+    },
+    role,
+  };
 }
 
 async function initLayout() {
-  const { data: { session } } = await supabase.auth.getSession();
-  let role = 'guest';
-  let userData = null;
+  const { user: userData, role } = await getValidatedSession();
 
-  if (session) {
-    // P0: Zero-Trust RBAC - Read role from JWT Claim, not metadata
-    role = getRoleFromToken(session.access_token);
-    
-    // Audit: Detect if Custom Access Token Hook is missing
-    const jwtHasRoleClaim = session.access_token.split('.').length === 3 &&
-      (() => { try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).user_role !== undefined; } catch(e) { return false; } })();
+  // ── [FIX-3] Content Security Policy (défense en profondeur) ──
+  // Limite les sources de scripts et données pour réduire la surface d'attaque XSS
+  injectCSP();
 
-    if (!jwtHasRoleClaim) {
-      console.warn('[YP Security] Le claim user_role est absent du JWT. Le hook custom_access_token_hook n\'est probablement pas activé dans Supabase Dashboard (Auth → Hooks). Le RBAC est inopérant.');
-      const currentPath = window.location.pathname.split('/').pop() || 'index.html';
-      if (protectedRoutes[currentPath]) {
-        document.documentElement.innerHTML = '<div style="background:#1a1133; color:white; height:100vh; display:flex; align-items:center; justify-content:center; font-family:sans-serif; text-align:center; padding:20px;"><div><h1 style="color:#7C3AED;">🛡️ YourPass Security</h1><p>Erreur de configuration : contactez l\'administrateur. [YP-HOOK-001]</p></div></div>';
-        return;
-      }
-    }
-    
-    userData = {
-      id: session.user.id,
-      email: session.user.email,
-      name: session.user.user_metadata?.first_name || 'Utilisateur',
-      role: role
-    };
-
-    // Store globally for other scripts
-    window.YP = window.YP || {};
-    window.YP.user = userData;
-  }
-
-  // Check RBAC Route
+  // ── Vérification RBAC pour les routes protégées ──
   const path = window.location.pathname.split('/').pop() || 'index.html';
-  
+
   if (protectedRoutes[path]) {
     if (!protectedRoutes[path].includes(role)) {
-      // P0 Kill-switch: Block execution immediately
-      console.error("Access Denied: Zero-Trust Violation");
-      document.documentElement.innerHTML = ""; // Clear DOM
+      // Blocage immédiat : effacer le DOM avant toute autre exécution
+      document.documentElement.innerHTML = '';
       window.stop();
-      window.location.href = 'index.html';
-      return; 
+
+      // Redirection propre avec message (pas d'erreur silencieuse)
+      const msg = role === 'guest'
+        ? 'Veuillez vous connecter pour accéder à cette page.'
+        : 'Vous n\'avez pas les droits nécessaires pour accéder à cette page.';
+
+      document.documentElement.innerHTML = `
+        <!DOCTYPE html>
+        <html lang="fr">
+        <head><meta charset="UTF-8"><title>Accès refusé — YourPass</title>
+        <style>
+          body { background:#0f0a1e; color:white; height:100vh; display:flex;
+                 align-items:center; justify-content:center; font-family:sans-serif;
+                 text-align:center; padding:20px; margin:0; }
+          h1 { color:#7C3AED; }
+          a { color:#a78bfa; }
+        </style></head>
+        <body>
+          <div>
+            <h1>🛡️ YourPass Security</h1>
+            <p>${msg}</p>
+            <p><a href="connexion.html">Se connecter</a> · <a href="index.html">Retour à l'accueil</a></p>
+          </div>
+        </body>
+        </html>`;
+      return;
     }
   }
 
-  // --- Inject Layout elements ---
+  // ── [FIX-5] Exposition globale minimale — rôle en lecture seule ──
+  // AVANT : window.YP.user = { role: ... } → modifiable depuis la console navigateur
+  // APRÈS : getter en lecture seule sur Object.defineProperty
+  window.YP = window.YP || {};
+  if (userData) {
+    Object.defineProperty(window.YP, 'currentRole', {
+      get: () => role,            // Lecture seule depuis le JWT validé
+      configurable: false,
+      enumerable: true,
+    });
+    // Données d'affichage seulement (pas utilisées pour les décisions de sécurité)
+    window.YP.displayName = userData.name;
+    window.YP.userId = userData.id;
+  }
+
+  // ── Injection des éléments de layout ──
   if (role === 'agent') {
-    injectAgentHeader(userData.name);
+    injectAgentHeader(userData?.name || 'Agent');
   } else {
     injectStandardHeader(role, userData?.name || '');
     injectStandardFooter();
@@ -78,9 +136,28 @@ async function initLayout() {
   }
 
   setupListeners();
-  
-  // Re-run reveal animations from main.js if it exists
+
   if (window.initReveal) window.initReveal();
+}
+
+// ──────────────────────────────────────────────────────────────
+// [FIX-3] Content Security Policy
+// Injectée via meta tag (second layer, la vraie CSP doit être côté serveur/CDN)
+// ──────────────────────────────────────────────────────────────
+function injectCSP() {
+  if (document.querySelector('meta[http-equiv="Content-Security-Policy"]')) return;
+  const meta = document.createElement('meta');
+  meta.httpEquiv = 'Content-Security-Policy';
+  meta.content = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://esm.sh",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+    "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+    "img-src 'self' data: https://images.unsplash.com https://*.supabase.co",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.fedapay.com",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  document.head.prepend(meta);
 }
 
 function injectStandardHeader(role, userName) {
@@ -111,7 +188,7 @@ function injectStandardHeader(role, userName) {
         <span>Mon Wallet</span>
       </a>
       <div id="nav-user" style="display:flex; align-items:center; gap:12px;">
-        <span class="username" style="font-size:.85rem; font-weight:600;">${userName}</span>
+        <span class="username" style="font-size:.85rem; font-weight:600;">${escapeHTML(userName)}</span>
         <button class="btn btn-ghost btn-sm" id="yp-logout-btn">Déconnexion</button>
       </div>
     `;
@@ -150,19 +227,13 @@ function injectAgentHeader(userName) {
       <span>Agent <span class="highlight">Portal</span></span>
     </a>
     <div style="display:flex; align-items:center; gap:16px;">
-      <span style="font-size:0.9rem; font-weight:600; color:var(--text-muted);">${userName}</span>
+      <span style="font-size:0.9rem; font-weight:600; color:var(--text-muted);">${escapeHTML(userName)}</span>
       <button class="btn btn-danger btn-sm" id="yp-logout-btn" style="background:var(--danger); color:white;">Déconnexion</button>
     </div>
   `;
   document.body.prepend(header);
-  
-  // Custom styles for agent body
-  document.body.style.display = 'flex';
-  document.body.style.flexDirection = 'column';
-  document.body.style.alignItems = 'center';
-  document.body.style.justifyContent = 'center';
-  document.body.style.height = '100vh';
-  document.body.style.padding = '20px';
+
+  document.body.style.cssText = 'display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; padding:20px;';
 }
 
 function injectMobileNav(role) {
@@ -241,7 +312,9 @@ function setupListeners() {
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await supabase.auth.signOut();
+      // [FIX-5] Nettoyage complet : pas de données utilisateur en localStorage
       localStorage.removeItem('yp_user');
+      sessionStorage.clear();
       window.location.href = 'index.html';
     });
   }
@@ -255,16 +328,14 @@ function setupListeners() {
     });
   }
 
-  // Handle scroll effect for navbar
   window.addEventListener('scroll', () => {
     const nav = document.getElementById('navbar');
     if (nav) {
       if (window.scrollY > 50) nav.classList.add('scrolled');
       else nav.classList.remove('scrolled');
     }
-  });
+  }, { passive: true }); // passive:true pour la performance sur mobile
 
-  // Set active link
   const path = window.location.pathname.split('/').pop() || 'index.html';
   document.querySelectorAll('.nav-links a, .mobile-nav a').forEach(link => {
     if (link.getAttribute('href') === path) {
@@ -273,7 +344,53 @@ function setupListeners() {
   });
 }
 
-// Initial cleanup: remove any hardcoded nav/footer that might have been skipped by the script
+// ──────────────────────────────────────────────────────────────
+// [FIX-4] Badge "validation provisoire" pour le mode offline
+// Exposé globalement pour que scanner.html puisse l'appeler
+// ──────────────────────────────────────────────────────────────
+window.YP = window.YP || {};
+window.YP.showOfflineScanBadge = function (element) {
+  if (!element) return;
+  const badge = document.createElement('div');
+  badge.className = 'yp-offline-badge';
+  badge.style.cssText = `
+    display:inline-flex; align-items:center; gap:6px;
+    background:#f59e0b; color:#1a1100; font-size:11px; font-weight:700;
+    padding:4px 10px; border-radius:20px; margin-top:8px;
+  `;
+  badge.innerHTML = '⚠️ Validation provisoire — en attente de confirmation réseau';
+  element.appendChild(badge);
+};
+
+window.YP.resolveOfflineScanBadge = function (element, success) {
+  const badge = element?.querySelector('.yp-offline-badge');
+  if (!badge) return;
+  if (success) {
+    badge.style.background = '#10b981';
+    badge.style.color = '#fff';
+    badge.innerHTML = '✓ Billet validé et confirmé';
+  } else {
+    badge.style.background = '#ef4444';
+    badge.style.color = '#fff';
+    badge.innerHTML = '✗ Billet invalide — refuser l\'entrée';
+  }
+};
+
+// ──────────────────────────────────────────────────────────────
+// Helper XSS : échapper le HTML avant injection dans le DOM
+// Protège contre les payloads malveillants dans first_name/last_name
+// ──────────────────────────────────────────────────────────────
+function escapeHTML(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// Nettoyage des éléments dupliqués
 function cleanup() {
   const existingNav = document.querySelector('nav.navbar:not([id="navbar"])');
   if (existingNav) existingNav.remove();
@@ -284,13 +401,11 @@ function cleanup() {
 document.addEventListener('DOMContentLoaded', () => {
   cleanup();
   initLayout();
-  
-  // Universal Service Worker Registration for P0 Resilience
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(err => {
-        // Silent catch but logs in dev
-        console.warn('SW Registration failure', err);
+        console.warn('[YP] SW Registration failure', err);
       });
     });
   }

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billet Confirmé — YourPass Bénin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .ticket-visual {
+      background: linear-gradient(135deg, var(--dark-2), var(--dark-3));
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      overflow: hidden;
+      max-width: 400px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .ticket-visual::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: -16px;
+      width: 32px;
+      height: 32px;
+      background: var(--dark);
+      border-radius: 50%;
+      transform: translateY(-50%);
+    }
+
+    .ticket-visual::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: -16px;
+      width: 32px;
+      height: 32px;
+      background: var(--dark);
+      border-radius: 50%;
+      transform: translateY(-50%);
+    }
+
+    .ticket-top {
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ticket-top::before {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 120px;
+      height: 120px;
+      background: radial-gradient(circle, rgba(124, 58, 237, .3), transparent);
+      border-radius: 50%;
+    }
+
+    .ticket-divider {
+      border: none;
+      border-top: 2px dashed rgba(255, 255, 255, .12);
+      margin: 0 16px;
+    }
+
+    .ticket-bottom {
+      padding: 24px 28px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .ticket-info-row {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .ticket-info-item .ti-label {
+      font-size: .7rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 2px;
+    }
+
+    .ticket-info-item .ti-value {
+      font-size: .88rem;
+      font-weight: 700;
+    }
+
+    .confetti {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9998;
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/paiement-DuMSCQYD.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/supabase-client-DMbN-n0N.js">
+  <link rel="modulepreload" crossorigin href="/assets/main-Ck9qKGxW.js">
+</head>
+
+<body>
+
+  <!-- NAVBAR MINIMAL -->
+
+
+  <!-- SUCCESS PAGE -->
+  <div class="success-container" id="loading-container"
+    style="display:flex; justify-content:center; align-items:center; min-height:60vh;">
+    <div class="page-loader" style="position:static;">
+      <div class="spinner"></div>
+      <div style="margin-top:16px; font-weight:600;">Vérification de votre billet en cours...</div>
+    </div>
+  </div>
+
+  <div class="success-container" id="ticket-container" style="display:none;">
+    <div style="width:100%; max-width:560px; text-align:center;">
+
+      <!-- Success check -->
+      <div class="success-check">✅</div>
+
+      <div class="badge badge-green" style="margin-bottom:16px;" id="status-badge">Billet confirmé !</div>
+      <h1 style="font-size:2rem; margin-bottom:12px;" id="status-title">Vous êtes inscrit ! 🎉</h1>
+      <p style="font-size:1rem; line-height:1.7; max-width:400px; margin:0 auto 36px;" id="status-desc">
+        Votre billet a été généré. Présentez le QR code à l'entrée — et profitez bien !
+      </p>
+
+      <!-- TICKET -->
+      <div class="ticket-visual reveal" id="ticket-card" style="display:none;">
+        <div class="ticket-top">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
+            <div class="nav-logo" style="font-size:1rem;">
+              <div class="logo-icon" style="width:26px;height:26px;font-size:.7rem;">🎫</div>
+              <span>Your<span style="color:var(--accent)">Pass</span></span>
+            </div>
+            <span class="badge badge-purple" id="ticket-type">Standard</span>
+          </div>
+          <div style="font-size:1.25rem; font-weight:800; margin-bottom:6px;" id="ticket-event">Chargement...</div>
+          <div style="font-size:.85rem; color:var(--text-muted); margin-bottom:20px;" id="ticket-ref">Référence</div>
+          <div class="ticket-info-row">
+            <div class="ticket-info-item">
+              <div class="ti-label">Montant</div>
+              <div class="ti-value" id="ticket-price">0 FCFA</div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="ticket-divider">
+
+        <div class="ticket-bottom">
+          <!-- QR CODE -->
+          <div style="flex-shrink:0;">
+            <canvas id="ticket-qr-canvas"
+              style="width:110px; height:110px; background:white; border-radius:8px; display:block;"></canvas>
+          </div>
+          <div style="flex:1; text-align:left; margin-left: 12px;">
+            <div
+              style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">
+              Référence Ticket</div>
+            <div
+              style="font-size:.88rem; font-weight:700; font-family:monospace; color:var(--primary-light); margin-bottom:12px;"
+              id="ticket-ref-bottom">---</div>
+            <div
+              style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">
+              Titulaire</div>
+            <div style="font-size:.88rem; font-weight:600;" id="ticket-holder">---</div>
+            <div style="margin-top:10px;">
+              <span class="badge badge-green" style="font-size:.7rem;" id="ticket-status">✅ Valide</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIONS -->
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px;">
+        <button class="btn btn-primary btn-lg" onclick="downloadTicket()">
+          <i class="fa-solid fa-download"></i> Télécharger
+        </button>
+        <button class="btn btn-ghost btn-lg" onclick="shareTicket()">
+          <i class="fa-solid fa-share-nodes"></i> Partager
+        </button>
+      </div>
+
+      <!-- INFO BOXES -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:28px;">
+        <div
+          style="background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.2); border-radius:12px; padding:16px; text-align:left;">
+          <div style="font-size:1.2rem; margin-bottom:6px;">📧</div>
+          <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;" id="email-status">Préparation...</div>
+          <div style="font-size:.75rem; color:var(--text-dim);">Votre billet sera envoyé.</div>
+        </div>
+        <div
+          style="background:rgba(124,58,237,.06); border:1px solid rgba(124,58,237,.2); border-radius:12px; padding:16px; text-align:left;">
+          <div style="font-size:1.2rem; margin-bottom:6px;">💼</div>
+          <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Dans votre Wallet</div>
+          <div style="font-size:.75rem; color:var(--text-dim);">Retrouvez ce billet dans Profil.</div>
+        </div>
+      </div>
+
+      <!-- BACK -->
+      <div style="margin-top:32px;">
+        <a href="events.html" class="btn btn-ghost">
+          <i class="fa-solid fa-calendar"></i> Découvrir d'autres événements
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>
+</body>
+
+</html>

@@ -1,33 +1,31 @@
-import './style.css';
-
 /* ============================================
    YOURPASS BÉNIN — main.js
    Interactions, animations, état global
    ============================================ */
 
 // ---- STATE GLOBAL ----
+// P0 SECURITY: Removed YP.user from localStorage
+// Auth state must ONLY be read from Supabase.auth (server-validated session)
+// Never cache auth tokens, roles, or sensitive user data in localStorage
+// This prevents bypass attacks where localStorage is modified to grant unauthorized access
 const YP = {
   cart: JSON.parse(localStorage.getItem('yp_cart') || '[]'),
-  user: JSON.parse(localStorage.getItem('yp_user') || 'null'),
   wishlist: JSON.parse(localStorage.getItem('yp_wishlist') || '[]'),
   sereniteEnabled: false,
 
   saveCart() { localStorage.setItem('yp_cart', JSON.stringify(this.cart)); },
-  saveUser() { localStorage.setItem('yp_user', JSON.stringify(this.user)); },
   saveWishlist() { localStorage.setItem('yp_wishlist', JSON.stringify(this.wishlist)); },
 
   async checkAuth() {
     try {
       const { supabase } = await import('./supabase-client.js');
+      // P0 SECURITY: Always read from getSession() to check real auth state
+      // Never read from YP.user cache
       const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        this.user = { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.first_name || 'User' };
-        this.saveUser();
-        if (typeof updateNavAuth === 'function') updateNavAuth();
-      } else {
-        this.user = null;
-        this.saveUser();
-        if (typeof updateNavAuth === 'function') updateNavAuth();
+      if (session && typeof updateNavAuth === 'function') {
+        updateNavAuth();  // Update nav UI based on actual session
+      } else if (!session && typeof updateNavAuth === 'function') {
+        updateNavAuth();  // Clear nav auth UI if no session
       }
     } catch(e) {
       console.warn("Could not check auth", e);
@@ -295,26 +293,81 @@ function showPaymentFields(method) {
   if (fields) fields.style.display = 'block';
 }
 
-// ---- QR CODE GENERATOR (simulated) ----
+// ---- QR CODE GENERATOR (use real qrcode library) ----
+// P0 SECURITY: Never use random data or placeholder patterns for QR codes
+// QR codes must always contain real, verified data from Supabase
+// This prevents trivial bypass attacks where mock QR codes could be used to gain entry
+
 function generateQRCode(container, data) {
-  // Simple QR visual placeholder — in prod, use a QR lib
-  container.style.cssText = `
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 2px;
-    background: white;
-    padding: 8px;
-    border-radius: 10px;
-  `;
-  // Generate pseudo-QR pattern from data hash
-  const seed = [...data].reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  for (let i = 0; i < 100; i++) {
-    const cell = document.createElement('div');
-    const isDark = (seed * (i + 1) * 37) % 100 < 45
-      || (i < 21 && (i % 10 === 0 || Math.floor(i/10) === 0 || Math.floor(i/10) === 2))
-      || (i > 78 && (i % 10 === 0 || Math.floor(i/10) === 7 || Math.floor(i/10) === 9));
-    cell.style.cssText = `background:${isDark ? '#0F0A1E' : 'white'}; border-radius:1px; aspect-ratio:1;`;
-    container.appendChild(cell);
+  // P0 SECURITY: Validate that data exists and is not placeholder/mock
+  if (!data || data === 'undefined' || typeof data !== 'string') {
+    // Display loader if real QR data not yet available
+    container.style.cssText = `
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 110px;
+      height: 110px;
+      background: rgba(124, 58, 237, 0.1);
+      border-radius: 10px;
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      position: relative;
+    `;
+    
+    const loader = document.createElement('div');
+    loader.style.cssText = `
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(124, 58, 237, 0.2);
+      border-top-color: rgba(124, 58, 237, 1);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    `;
+    container.appendChild(loader);
+    
+    // Add spin animation if not already defined
+    if (!document.getElementById('qr-loader-style')) {
+      const style = document.createElement('style');
+      style.id = 'qr-loader-style';
+      style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+      document.head.appendChild(style);
+    }
+    
+    console.warn('[YourPass] QR code data empty - waiting for ticket data from Supabase');
+    return;
+  }
+
+  // P0 SECURITY: Use real qrcode library v1.5.4+
+  // Load library if not already loaded
+  if (typeof QRCode !== 'undefined') {
+    try {
+      // Clear container
+      container.innerHTML = '';
+      
+      // Generate real QR code using qrcode library
+      QRCode.toCanvas(container, data, {
+        errorCorrectionLevel: 'H',
+        type: 'image/png',
+        width: 110,
+        margin: 2,
+        color: {
+          dark: '#0F0A1E',
+          light: '#FFFFFF'
+        }
+      }, function (error) {
+        if (error) {
+          console.error('QR code generation error:', error);
+          container.innerHTML = '<p style="color:red; font-size:0.8rem;">QR Error</p>';
+        }
+      });
+    } catch (e) {
+      console.error('Failed to generate QR code:', e);
+      container.innerHTML = '<p style="color:red; font-size:0.8rem;">Generation Failed</p>';
+    }
+  } else {
+    // Fallback message if qrcode library not loaded
+    console.error('[YourPass] qrcode library (v1.5.4) not loaded. QR rendering failed.');
+    container.innerHTML = '<p style="color:#999; font-size:0.8rem;">QR Unavailable</p>';
   }
 }
 

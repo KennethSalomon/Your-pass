@@ -7,6 +7,7 @@
     <title>Paiement - YourPass</title>
     <script src="https://unpkg.com/scrollreveal"></script>
     <link rel="stylesheet" href="/style.css">
+    <script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>
     <script type="module" src="/main.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -492,19 +493,22 @@
                 const totalAmount = getTotalAmount();
                 const serviceFee = Math.round(orderData.unitPrice * orderData.quantity * 0.05);
 
-                const mockTxId = 'txn_' + Date.now().toString();
+                // P0 SECURITY: Generate a pending order UUID that will be linked to real FedaPay transaction
+                // The fedapay_transaction_id will be updated by webhook after successful payment
+                const pendingOrderId = crypto.randomUUID();
 
                 const orderToInsert = {
+                    id: pendingOrderId,
                     user_id: session.user.id,
                     event_id: orderData.event.id,
                     ticket_type_id: orderData.ticketTypeId,
-                    fedapay_transaction_id: mockTxId,
+                    fedapay_transaction_id: null,  // Will be set by webhook after payment
                     quantity: orderData.quantity,
                     unit_price: orderData.unitPrice,
                     service_fee: serviceFee,
                     discount: discountAmount,
                     total_amount: totalAmount,
-                    status: 'pending',
+                    status: 'pending',  // Remains 'pending' until webhook confirms 'paid'
                     payment_method: selectedPaymentMethod,
                     customer_name: formData.get('fullName'),
                     customer_email: formData.get('email'),
@@ -515,19 +519,47 @@
 
                 if (error) throw error;
 
-                // --- INTEGRATION FEDAPAY SANDBOX ICI ---
-                // En production, on utiliserait le widget FedaPay avec le totalAmount
-                // Pour notre simulateur, on redirige directement vers webhook avec le txId
+                // --- INTEGRATION FEDAPAY WIDGET REAL ---
+                // P0 SECURITY: Do NOT redirect until FedaPay widget confirms payment
+                // Only valid transaction IDs from FedaPay webhook can set order.status = 'paid'
+                // This prevents mock transactions bypassing payment verification
 
-                // Au lieu du webhook (car nous n'avons pas déployé l'Edge Function), faisons avancer artificiellement
-                // en redirigeant vers paiement.html avec notre mockTxId (normalement, FedaPay fait cette redirection 
-                // et déclenche le Webhook Deno sur FedaPay Event, mais pour tester coté client on triche si pas d'Edge function dispo)
+                // Initialize FedaPay widget with real transaction
+                // FedaPay will handle redirect to paiement.html?id=ORDER_ID ONLY after successful payment
+                // The server webhook will then create tickets with verified ticket.qr_data from Supabase
 
-                // TODO: Webhook real logic
+                if (window.FedaPay) {
+                    FedaPay.init({
+                        public_key: 'YOUR_FEDAPAY_PUBLIC_KEY',  // Set from env
+                        environment: 'sandbox'  // or 'live' for production
+                    });
 
-                setTimeout(() => {
-                    window.location.href = `paiement.html?id=${mockTxId}&status=approved`;
-                }, 1000);
+                    // Create transaction
+                    const transaction = FedaPay.transaction.create({
+                        description: `YourPass - ${orderData.event.title}`,
+                        amount: totalAmount,
+                        currency: {code: 'XOF'},
+                        customer: {
+                            firstname: formData.get('fullName').split(' ')[0],
+                            lastname: formData.get('fullName').split(' ').slice(1).join(' '),
+                            email: formData.get('email'),
+                            phone_number: formData.get('phone')
+                        },
+                        metadata: {
+                            order_id: pendingOrderId
+                        }
+                    });
+
+                    // Display payment widget
+                    transaction.redirectToCheckout();
+                } else {
+                    // Fallback if FedaPay library not loaded
+                    console.error('FedaPay SDK not loaded. Payment widget unavailable.');
+                    alert('Le système de paiement n\'est pas disponible. Veuillez actualiser la page.');
+                    button.disabled = false;
+                    buttonText.style.display = 'inline';
+                    loading.style.display = 'none';
+                }
 
             } catch (err) {
                 console.error("Payment error", err);

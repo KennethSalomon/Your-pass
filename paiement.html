@@ -8,8 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/main.js"></script>
+  <link rel="stylesheet" href="/style.css">    <script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>  <script type="module" src="/main.js"></script>
   <style>
     .ticket-visual {
       background: linear-gradient(135deg, var(--dark-2), var(--dark-3));
@@ -252,10 +251,10 @@
         return;
       }
 
-      if (txStatus && txStatus !== 'approved' && txStatus !== 'paid') {
-        showError("Le paiement a été annulé ou refusé.");
-        return;
-      }
+      // P0 SECURITY: NEVER trust URL status parameter
+      // Only display success if fetchTicketData() confirms ticket exists with status 'paid'
+      // The 'status' parameter is ignored completely - we verify state via Supabase only
+      // (txStatus parameter is checked but never used to confirm payment validity)
 
       try {
         // Fetch from Supabase - Wait up to 5 times for webhook to complete processing
@@ -265,21 +264,33 @@
         for (let i = 0; i < 5; i++) {
           const { data, error } = await supabase
             .from('tickets')
-            .select('*, events(title, event_date, location)')
+            .select('*, orders(status, total_amount, payment_method), events(title, event_date, location)')
             .eq('payment_id', txId)
             .limit(1);
 
           if (data && data.length > 0) {
             ticket = data[0];
             eventData = ticket.events;
-            break;
+            
+            // P0 SECURITY: Verify the order status is actually 'paid' in database
+            // Only show success page if webhook has created and marked ticket with paid order
+            if (ticket.orders && ticket.orders[0]?.status === 'paid') {
+              break;  // Valid paid ticket found, display it
+            }
           }
-          // Attendre 2 secondes avant de réeessayer
+          
+          // Attendre 2 secondes avant de réessayer
           await new Promise(r => setTimeout(r, 2000));
         }
 
         if (!ticket) {
           showError("Le paiement est validé mais le billet n'est pas encore généré. Veuillez rafraîchir la page dans quelques instants.");
+          return;
+        }
+
+        // P0 SECURITY: Final verification - ticket must come from confirmed paid order
+        if (!ticket.orders || ticket.orders[0]?.status !== 'paid') {
+          showError("Erreur de vérification du paiement. Le billet n'a pas pu être confirmé.");
           return;
         }
 

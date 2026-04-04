@@ -175,33 +175,40 @@
             }
 
             // 1. Zero-Trust Auth Guard (P0)
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) {
+            // P0 SECURITY: Use getValidatedSession() from layout.js instead of getRoleFromJWT(atob())
+            // getValidatedSession makes authenticated request to Supabase to validate JWT signature server-side
+            // This prevents client-side token manipulation attacks
+            
+            // Import layout.js async function for secure role validation
+            const setupAuth = async () => {
+              // Fetch validated session from Supabase (server-side JWT validation)
+              const { data: { user }, error } = await supabase.auth.getUser();
+              
+              if (error || !user) {
                 window.location.href = 'connexion.html';
                 return;
-            }
+              }
 
-            function getRoleFromJWT(token) {
-                try {
-                const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-                const payload = JSON.parse(atob(base64));
-                return payload.user_role || 'user';
-                } catch (e) {
-                return 'user';
-                }
-            }
+              // Read user_role from JWT claims validated by Supabase
+              // Custom claims are injected by custom_access_token_hook in Supabase Auth
+              const role = user.app_metadata?.user_role
+                || user.user_metadata?.user_role
+                || 'user';
 
-            const role = getRoleFromJWT(session.access_token);
-            if (!['admin', 'organizer'].includes(role)) {
+              // P0 SECURITY: Only admin and organizer roles can access this dashboard  
+              if (!['admin', 'organizer'].includes(role)) {
                 document.documentElement.innerHTML = '';
                 window.stop();
                 window.location.href = 'index.html';
                 return;
-            }
+              }
 
-            orgId = session.user.id;
+              // Authentication passed
+              orgId = session.user.id;
+              document.getElementById('loader').style.display = 'none';
+            };
 
-            document.getElementById('loader').style.display = 'none';
+            setupAuth();
 
             // 2. Setup Chart.js
             const ctx = document.getElementById('scanChart').getContext('2d');

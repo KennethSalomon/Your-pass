@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scanner Agents — YourPass</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body {
+      background: var(--dark-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      font-size: 1.5rem;
+    }
+
+    #video-container {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      height: 400px;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #000;
+      box-shadow: var(--shadow-lg);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .scan-line {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: var(--primary-light);
+      box-shadow: 0 0 10px var(--primary-light);
+      animation: scan 2s linear infinite;
+    }
+
+    @keyframes scan {
+      0% {
+        top: 0;
+      }
+
+      50% {
+        top: 100%;
+      }
+
+      100% {
+        top: 0;
+      }
+    }
+
+    #status {
+      margin-top: 24px;
+      padding: 16px 24px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 1.1rem;
+      width: 100%;
+      max-width: 400px;
+      display: none;
+    }
+
+    .status-ok {
+      background: rgba(16, 185, 129, .1);
+      border: 1px solid rgba(16, 185, 129, .3);
+      color: var(--success);
+    }
+
+    .status-used {
+      background: rgba(245, 158, 11, .1);
+      border: 1px solid rgba(245, 158, 11, .3);
+      color: #F59E0B;
+    }
+
+    .status-error {
+      background: rgba(239, 68, 68, .1);
+      border: 1px solid rgba(239, 68, 68, .3);
+      color: #EF4444;
+    }
+
+    .ticket-details {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      text-align: left;
+    }
+
+    .btn-restart {
+      margin-top: 20px;
+      display: none;
+    }
+  </style>
+</head>
+
+  <!-- Header will be injected by layout.js specifically for agents -->
+  
+  <div style="margin-bottom: 24px;">
+    <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 8px;">Scanner Live</h1>
+    <p style="color: var(--text-dim); font-size: 0.9rem;">Placez le QR code au centre du cadre</p>
+  </div>
+
+  <div id="video-container">
+    <video id="video" autoplay playsinline></video>
+    <div class="scan-line" id="scan-line"></div>
+  </div>
+
+  <canvas id="canvas" hidden></canvas>
+
+  <div id="status">
+    <div id="status-title"></div>
+    <div id="ticket-details" class="ticket-details"></div>
+  </div>
+
+  <button class="btn btn-primary btn-restart" id="btn-restart" onclick="startScanner()">Scanner un autre billet</button>
+
+  <script src="https://unpkg.com/jsqr/dist/jsQR.js"></script>
+  <script type="module">
+    import { supabase } from './supabase-client.js';
+
+    const video = document.getElementById("video");
+    const canvasElement = document.getElementById("canvas");
+    const canvas = canvasElement.getContext("2d", { willReadFrequently: true });
+    const statusBox = document.getElementById("status");
+    const statusTitle = document.getElementById("status-title");
+    const ticketDetails = document.getElementById("ticket-details");
+    const btnRestart = document.getElementById("btn-restart");
+    const scanLine = document.getElementById("scan-line");
+
+    let scanning = true;
+    let agentName = "Agent Contrôle"; // Idéalement, récupéré de auth session
+
+    // checkAuth is now handled by layout.js but we keep agentName for logs
+    async function getAgentInfo() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        agentName = session.user.user_metadata.first_name + " (Agent)";
+      }
+    }
+    getAgentInfo();
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+      video.srcObject = stream;
+      video.setAttribute("playsinline", true);
+      video.play();
+      requestAnimationFrame(tick);
+    }).catch(err => {
+      alert("Erreur d'accès à la caméra: " + err.message);
+    });
+
+    window.startScanner = function () {
+      scanning = true;
+      statusBox.style.display = 'none';
+      btnRestart.style.display = 'none';
+      scanLine.style.display = 'block';
+      requestAnimationFrame(tick);
+    }
+
+    function tick() {
+      if (!scanning) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvasElement.height = video.videoHeight;
+        canvasElement.width = video.videoWidth;
+        canvas.drawImage(video, 0, 0, canvasElement.width, canvasElement.height);
+        var imageData = canvas.getImageData(0, 0, canvasElement.width, canvasElement.height);
+        var code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "dontInvert",
+        });
+
+        if (code) {
+          console.log("QR Code détecté :", code.data);
+          processQRCode(code.data);
+          return;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    async function processQRCode(data) {
+      scanning = false;
+      scanLine.style.display = 'none';
+
+      statusBox.style.display = 'block';
+      statusBox.className = '';
+      statusTitle.textContent = "Validation en cours...";
+      ticketDetails.innerHTML = "";
+
+      try {
+        let ticketRef = "";
+        let signature = "";
+
+        try {
+          const parsed = JSON.parse(data);
+          ticketRef = parsed.r || parsed.ref || parsed.ticket_ref;
+          signature = parsed.s || "";
+        } catch (e) {
+          ticketRef = data;
+        }
+
+        if (!ticketRef) {
+          showStatus('status-error', '❌ Format Invalide', 'Le QR Code ne contient pas de référence valide.');
+          triggerHaptic(false);
+          return;
+        }
+
+        // OPTIMISTIC UI: Vibre immédiatement pour informer la prise en compte du scan
+        triggerHaptic(true);
+
+        // Vérification Offline
+        if (!navigator.onLine) {
+          queueOfflineScan(ticketRef);
+          showStatus('status-used', '⏳ Mode Hors-Ligne', `Scan de <strong>${ticketRef}</strong> mis en attente. Il sera synchronisé au retour du réseau.`);
+          btnRestart.style.display = 'inline-block';
+          return;
+        }
+
+        // Call Atomic RPC `validate_ticket`
+        try {
+          const { data: result, error } = await supabase.rpc('validate_ticket', {
+            p_ticket_ref: ticketRef,
+            p_scanned_by: agentName,
+            p_device_info: navigator.userAgent.substring(0, 100),
+            p_location: 'Scanner Principal'
+          });
+
+          if (error) throw error;
+          handleScanResult(result, ticketRef);
+
+        } catch (networkError) {
+          // S'il y a un timeout ou erreur fetch, on bascule en mode offline queue
+          console.warn("Erreur réseau détectée, mise en attente du scan...", networkError);
+          queueOfflineScan(ticketRef);
+          showStatus('status-used', '⏳ Réseau Instable', `Scan de <strong>${ticketRef}</strong> temporairement en attente.`);
+        }
+
+      } catch (err) {
+        console.error(err);
+        showStatus('status-error', '❌ Erreur', "Impossible de lire ce billet.");
+      }
+
+      btnRestart.style.display = 'inline-block';
+    }
+
+    function handleScanResult(result, ticketRef) {
+      if (result.status === 'valid') {
+        showStatus('status-ok', '✅ Billet Valide !', `<strong>Type:</strong> ${result.ticket_type}<br><strong>Titulaire:</strong> ${result.holder_name}<br><strong>Réf:</strong> ${result.ticket_ref}`);
+        triggerHaptic(true, 2);
+      } else if (result.status === 'already_used') {
+        showStatus('status-used', '⚠️ Déjà Scanné', `Ce billet a déjà été présenté.<br><br><strong>Type:</strong> ${result.ticket_type}<br><strong>Titulaire:</strong> ${result.holder_name}`);
+        triggerHaptic(false);
+      } else if (result.status === 'invalid') {
+        showStatus('status-error', '❌ Faux Billet (Introuvable)', `Aucun billet avec la référence ${ticketRef} n'existe.`);
+        triggerHaptic(false);
+      } else if (result.status === 'cancelled') {
+        showStatus('status-error', '🚫 Billet Annulé', `Ce billet a été annulé ou remboursé.<br><br><strong>Titulaire:</strong> ${result.holder_name}`);
+        triggerHaptic(false);
+      }
+    }
+
+    // --- LOGIQUE OFFLINE & RESILIENCE ---
+    function queueOfflineScan(ticketRef) {
+      let queue = JSON.parse(localStorage.getItem('yp_offline_scans') || '[]');
+      queue.push({
+        ticketRef: ticketRef,
+        scannedAt: new Date().toISOString(),
+        agent: agentName,
+        device: navigator.userAgent.substring(0, 100)
+      });
+      localStorage.setItem('yp_offline_scans', JSON.stringify(queue));
+    }
+
+    async function flushOfflineQueue() {
+      if (!navigator.onLine) return;
+
+      let queue = JSON.parse(localStorage.getItem('yp_offline_scans') || '[]');
+      if (queue.length === 0) return;
+
+      console.log(`Synchronisation de ${queue.length} scans locaux en cours...`);
+      let remaining = [];
+
+      for (let s of queue) {
+        try {
+          const { error } = await supabase.rpc('validate_ticket', {
+            p_ticket_ref: s.ticketRef,
+            p_scanned_by: s.agent + ' (Synchro différée)',
+            p_device_info: s.device,
+            p_location: 'Scanner Principal'
+          });
+          if (error) throw error; // On garde en local si ça foire encore
+        } catch (e) {
+          remaining.push(s);
+        }
+      }
+
+      localStorage.setItem('yp_offline_scans', JSON.stringify(remaining));
+      if (remaining.length < queue.length) {
+        console.log("Synchronisation partielle/totale réussie.");
+      }
+    }
+
+    // Tente de synchroniser toutes les 15 secondes
+    setInterval(flushOfflineQueue, 15000);
+    window.addEventListener('online', flushOfflineQueue);
+
+    // --- HAPTIQUES & SON ---
+    function triggerHaptic(success, count = 1) {
+      try {
+        if (navigator.vibrate) {
+          if (success) {
+            if (count === 2) navigator.vibrate([100, 50, 100]); // Succès fort
+            else navigator.vibrate(150); // Prise en compte
+          } else {
+            navigator.vibrate([300, 100, 300]); // Erreur lourd
+          }
+        }
+      } catch (e) { }
+    }
+
+    function showStatus(className, title, detailsHTML) {
+      statusBox.className = className;
+      statusTitle.textContent = title;
+      if (detailsHTML) {
+        ticketDetails.innerHTML = detailsHTML;
+      }
+    }
+
+    // layout.js handles the initial check
+    getAgentInfo();
+  </script>
+  <script type="module" src="layout.js"></script>
+</body>
+
+</html>

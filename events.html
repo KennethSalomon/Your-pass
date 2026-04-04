@@ -55,23 +55,7 @@
 </div>
 
 <!-- NAVBAR -->
-<nav class="navbar">
-  <a href="index.html" class="nav-logo">
-    <div class="logo-icon">🎫</div>
-    <span>Your<span class="highlight">Pass</span></span>
-  </a>
-  <div class="nav-links">
-    <a href="index.html">Accueil</a>
-    <a href="events.html" class="active">Événements</a>
-    <a href="ads.html">Organisateurs</a>
-    <a href="contact.html">Support</a>
-  </div>
-  <div class="nav-actions">
-    <a href="#" class="wallet-btn"><div class="wallet-dot"></div><i class="fa-solid fa-wallet"></i> Mon Wallet</a>
-    <a href="connexion.html" class="btn btn-primary btn-sm">Connexion</a>
-  </div>
-  <div class="hamburger"><span></span><span></span><span></span></div>
-</nav>
+
 <div class="mobile-nav">
   <a href="index.html">🏠 Accueil</a>
   <a href="events.html">🎭 Événements</a>
@@ -182,7 +166,7 @@
 
           <div class="event-card reveal" data-category="music" data-title="Cotonou Sound Festival" onclick="window.location.href='event-detail.html?id=1'">
             <div class="event-card-img">
-              <img src="image video/eat.png" alt="" />
+              <img src="https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-hot">🔥 HOT</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,1)">🤍</div>
@@ -200,7 +184,7 @@
 
           <div class="event-card reveal reveal-delay-1" data-category="business" data-title="Bénin Innovation Summit" onclick="window.location.href='event-detail.html?id=2'">
             <div class="event-card-img">
-              <img src="image video/eatdrink.jpeg" alt="" />
+              <img src="https://images.unsplash.com/photo-1561489413-985b06da5bee?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-gold">Business</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,2)">🤍</div>
@@ -218,7 +202,7 @@
 
           <div class="event-card reveal reveal-delay-2" data-category="comedy" data-title="Grand Gala du Rire" onclick="window.location.href='event-detail.html?id=3'">
             <div class="event-card-img">
-              <img src="image video/vodun.jpeg" alt="" />
+              <img src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-purple">Humour</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,3)">🤍</div>
@@ -236,7 +220,7 @@
 
           <div class="event-card reveal" data-category="culture" data-title="Vodoun Days" onclick="window.location.href='event-detail.html?id=4'">
             <div class="event-card-img">
-              <img src="image video/vodun1.jpeg" alt="" />
+              <img src="https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-green">Gratuit</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,4)">🤍</div>
@@ -254,7 +238,7 @@
 
           <div class="event-card reveal reveal-delay-1" data-category="sport" data-title="Match Bénin" onclick="window.location.href='event-detail.html?id=5'">
             <div class="event-card-img">
-              <img src="image video/vodun2.jpeg" alt="" />
+              <img src="https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-purple">Sport</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,5)">🤍</div>
@@ -272,7 +256,7 @@
 
           <div class="event-card reveal reveal-delay-2" data-category="music" data-title="Afrobeat Night" onclick="window.location.href='event-detail.html?id=6'">
             <div class="event-card-img">
-              <img src="image video/welove3.jpeg" alt="" />
+              <img src="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=600&q=80" alt="" />
               <div class="overlay"></div>
               <div class="badges"><span class="badge badge-purple">Musique</span></div>
               <div class="wishlist" onclick="event.stopPropagation(); toggleWishlist(this,6)">🤍</div>
@@ -301,21 +285,7 @@
 </section>
 
 <!-- FOOTER MINIMAL -->
-<footer class="footer">
-  <div class="container">
-    <div class="footer-bottom" style="border-top:none; padding-top:0;">
-      <a href="index.html" class="nav-logo" style="font-size:1.2rem;">
-        <div class="logo-icon" style="width:28px;height:28px;font-size:.8rem;">🎫</div>
-        <span>Your<span class="highlight">Pass</span></span>
-      </a>
-      <p>© 2025 YourPass Bénin</p>
-      <div style="display:flex; gap:16px;">
-        <a href="contact.html" style="color:var(--text-dim); font-size:.85rem;">Support</a>
-        <a href="#" style="color:var(--text-dim); font-size:.85rem;">CGU</a>
-      </div>
-    </div>
-  </div>
-</footer>
+
 
 <script src="main.js"></script>
 <script>
@@ -325,5 +295,6 @@
     setTimeout(() => showToast('Tous les événements sont affichés', 'info'), 1000);
   }
 </script>
+  <script type="module" src="layout.js"></script>
 </body>
 </html>

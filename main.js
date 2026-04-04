@@ -14,6 +14,24 @@ const YP = {
   saveUser() { localStorage.setItem('yp_user', JSON.stringify(this.user)); },
   saveWishlist() { localStorage.setItem('yp_wishlist', JSON.stringify(this.wishlist)); },
 
+  async checkAuth() {
+    try {
+      const { supabase } = await import('./supabase-client.js');
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        this.user = { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.first_name || 'User' };
+        this.saveUser();
+        if (typeof updateNavAuth === 'function') updateNavAuth();
+      } else {
+        this.user = null;
+        this.saveUser();
+        if (typeof updateNavAuth === 'function') updateNavAuth();
+      }
+    } catch(e) {
+      console.warn("Could not check auth", e);
+    }
+  },
+
   addToCart(event) {
     const existing = this.cart.find(i => i.id === event.id);
     if (!existing) {
@@ -37,8 +55,18 @@ const YP = {
   isWished(id) { return this.wishlist.includes(id); }
 };
 
+// ---- BLUR-UP IMAGE LOADING ----
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('img[src*="unsplash"], img[src*="pexels"]').forEach(img => {
+    img.classList.add('loading');
+    img.onload = () => img.classList.remove('loading');
+    if (img.complete) img.classList.remove('loading');
+  });
+});
+
 // ---- PAGE LOADER ----
 window.addEventListener('load', () => {
+  YP.checkAuth();
   const loader = document.querySelector('.page-loader');
   if (loader) {
     setTimeout(() => {
@@ -334,31 +362,13 @@ function initTabs() {
 }
 
 // ---- AUTH ----
-function handleLogin(e) {
-  e && e.preventDefault();
-  const email = document.getElementById('login-email')?.value;
-  const pwd = document.getElementById('login-pwd')?.value;
-  if (!email || !pwd) { showToast('Remplissez tous les champs', 'error'); return; }
-  // Simulate login
-  YP.user = { name: email.split('@')[0], email };
-  YP.saveUser();
-  showToast('🎉 Connexion réussie !', 'success');
-  setTimeout(() => window.location.href = 'index.html', 1200);
-}
-
-function handleRegister(e) {
-  e && e.preventDefault();
-  const name = document.getElementById('reg-name')?.value;
-  const email = document.getElementById('reg-email')?.value;
-  const pwd = document.getElementById('reg-pwd')?.value;
-  if (!name || !email || !pwd) { showToast('Remplissez tous les champs', 'error'); return; }
-  YP.user = { name, email };
-  YP.saveUser();
-  showToast('🎉 Compte créé avec succès !', 'success');
-  setTimeout(() => window.location.href = 'index.html', 1200);
-}
-
-function handleLogout() {
+window.handleLogout = async function() {
+  try {
+    const { supabase } = await import('./supabase-client.js');
+    await supabase.auth.signOut();
+  } catch (e) {
+    console.error(e);
+  }
   YP.user = null;
   localStorage.removeItem('yp_user');
   showToast('À bientôt !', 'info');

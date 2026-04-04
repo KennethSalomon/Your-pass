@@ -17,7 +17,7 @@ create table if not exists public.profiles (
   last_name     text,
   phone         text,
   account_type  text default 'user'
-                  check (account_type in ('user', 'organizer', 'admin')),
+                  check (account_type in ('user', 'organizer', 'admin', 'agent')),
   avatar_url    text,
   is_verified   boolean default false,
   is_active     boolean default true,
@@ -38,15 +38,22 @@ create policy "profiles_update_own"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
--- Admins voient tout
+-- Fonction sécurisée pour bypass RLS
+create or replace function public.is_admin()
+returns boolean
+language sql security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and account_type = 'admin'
+  );
+$$;
+
+-- Admins voient tout sans boucle infinie
 create policy "profiles_admin_all"
   on public.profiles for all
-  using (
-    exists (
-      select 1 from public.profiles p
-      where p.id = auth.uid() and p.account_type = 'admin'
-    )
-  );
+  using ( public.is_admin() );
 
 -- Auto-créer le profil à l'inscription
 create or replace function public.handle_new_user()
@@ -229,6 +236,11 @@ create policy "tickets_select_own"
   on public.tickets for select
   using (auth.uid() = user_id);
 
+create policy "tickets_agent_update"
+  on public.tickets for update
+  using ( exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer')) )
+  with check ( exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer')) );
+
 -- ============================================================
 -- 6. RESALES — Bourse aux billets
 -- ============================================================
@@ -273,7 +285,23 @@ create table if not exists public.scan_logs (
   notes        text
 );
 
--- Pas de RLS sur les logs (lecture réservée aux organisateurs via backend)
+alter table public.scan_logs enable row level security;
+
+create policy "scan_logs_admin_select" 
+  on public.scan_logs for select 
+  using (public.is_admin());
+
+create policy "scan_logs_agent_insert" 
+  on public.scan_logs for insert
+  with check (
+    exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer', 'agent'))
+  );
+
+create policy "scan_logs_agent_select" 
+  on public.scan_logs for select
+  using (
+    exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer'))
+  );
 
 -- ============================================================
 -- 8. PROMO CODES
@@ -337,8 +365,50 @@ create trigger tickets_updated_at before update on public.tickets
   for each row execute function update_updated_at_column();
 
 -- ============================================================
--- 11. FONCTIONS UTILITAIRES
+-- 11. FONCTIONS UTILITAIRES ET ATOMIQUES
 -- ============================================================
+
+-- Validation atomique d'un ticket (utilisée par scanner.html)
+create or replace function public.validate_ticket(p_ticket_ref text, p_scanned_by text, p_device_info text, p_location text)
+returns jsonb
+language plpgsql security definer
+as $$
+declare
+  v_ticket record;
+  v_result text;
+begin
+  -- Recherche du ticket et verrouillage de la ligne pour éviter la double validation
+  select * into v_ticket from public.tickets where ticket_ref = p_ticket_ref for update;
+  
+  if not found then
+    v_result := 'invalid';
+  elsif v_ticket.status = 'used' then
+    v_result := 'already_used';
+  elsif v_ticket.status != 'valid' then
+    v_result := 'cancelled';
+  else
+    v_result := 'valid';
+    update public.tickets 
+    set status = 'used', used_at = now(), scanned_by = p_scanned_by 
+    where id = v_ticket.id;
+  end if;
+
+  -- Ajout du log dans tous les cas
+  begin
+    insert into public.scan_logs (ticket_id, ticket_ref, event_id, scanned_by, result, device_info, location)
+    values (v_ticket.id, p_ticket_ref, v_ticket.event_id, p_scanned_by, v_result, p_device_info, p_location);
+  exception when others then
+    raise notice 'Log insert failed';
+  end;
+
+  return json_build_object(
+    'status', v_result,
+    'ticket_ref', p_ticket_ref,
+    'holder_name', v_ticket.holder_name,
+    'ticket_type', v_ticket.ticket_type
+  );
+end;
+$$;
 
 -- Incrémenter tickets vendus
 create or replace function increment_tickets_sold(type_id uuid, qty integer)
@@ -417,20 +487,5 @@ left join public.ticket_types tt on tt.event_id = e.id and tt.is_active = true
 where e.status = 'published' and e.event_date > now()
 group by e.id, p.first_name, p.last_name;
 
--- ============================================================
--- 13. DONNÉES DE DÉMO (supprimer en production)
--- ============================================================
-
--- Insérer un événement démo si besoin (optionnel)
--- insert into public.events (organizer_id, title, description, category, venue, location, event_date, capacity, status)
--- values (
---   '<UUID_ORGANISATEUR>',
---   'Cotonou Sound Festival',
---   'Le grand festival de musique africaine',
---   'music',
---   'Stade de l''Amitié',
---   'Cotonou, Bénin',
---   '2025-03-15 20:00:00+01',
---   4000,
---   'published'
--- );
+-- Activer le Realtime sur les tables clés
+alter publication supabase_realtime add table public.orders, public.tickets, public.scan_logs;

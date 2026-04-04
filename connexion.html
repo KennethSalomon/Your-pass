@@ -65,6 +65,48 @@
     .social-login-btn:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); }
     .pwd-toggle { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: none; color: var(--text-dim); cursor: pointer; font-size: .9rem; }
     .input-wrap-pass { position: relative; }
+
+    /* Account Toggle styles */
+    .account-toggle {
+      display: flex;
+      background: rgba(255,255,255,0.05);
+      border-radius: 50px;
+      padding: 4px;
+      margin-top: 8px;
+      position: relative;
+      border: 1px solid var(--card-border);
+    }
+    .account-btn {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 1;
+      transition: var(--transition);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .account-btn.active { color: white; }
+    .toggle-slider {
+      position: absolute;
+      top: 4px; left: 4px; bottom: 4px;
+      width: calc(50% - 4px);
+      background: var(--primary);
+      border-radius: 50px;
+      transition: var(--transition);
+      box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+    }
+    .account-toggle[data-selected="organizer"] .toggle-slider {
+      transform: translateX(100%);
+      background: var(--accent);
+      box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+    }
+    .account-toggle[data-selected="organizer"] .account-btn.organizer-btn { color: var(--dark); }
   </style>
 </head>
 <body>
@@ -199,15 +241,14 @@
 
         <!-- Type de compte -->
         <div class="form-group">
-          <label>Type de compte</label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;">
-            <div class="payment-method active" data-account="user" onclick="selectAccount(this, 'user')">
-              <div class="pm-icon">👤</div>
-              <div style="font-size:.82rem;">Participant</div>
+          <label>Je suis un...</label>
+          <div class="account-toggle" id="account-toggle" data-selected="user">
+            <div class="toggle-slider"></div>
+            <div class="account-btn active user-btn" onclick="selectAccount('user')">
+              <span>👤 Participant</span>
             </div>
-            <div class="payment-method" data-account="organizer" onclick="selectAccount(this, 'organizer')">
-              <div class="pm-icon">🎪</div>
-              <div style="font-size:.82rem;">Organisateur</div>
+            <div class="account-btn organizer-btn" onclick="selectAccount('organizer')">
+              <span>🎪 Organisateur</span>
             </div>
           </div>
         </div>
@@ -230,48 +271,100 @@
 </div>
 
 <script src="main.js"></script>
-<script>
+<script type="module">
+  import { supabase } from './supabase-client.js';
+
   let accountType = 'user';
 
-  function switchTab(tab) {
+  window.switchTab = function(tab) {
     document.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
     document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
     document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
-  }
+  };
 
-  function togglePwd(id, btn) {
+  window.togglePwd = function(id, btn) {
     const input = document.getElementById(id);
     if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
     else { input.type = 'password'; btn.textContent = '👁'; }
-  }
+  };
 
-  function selectAccount(el, type) {
-    document.querySelectorAll('[data-account]').forEach(e => e.classList.remove('active'));
-    el.classList.add('active');
+  window.selectAccount = function(type) {
     accountType = type;
-  }
+    const toggle = document.getElementById('account-toggle');
+    toggle.setAttribute('data-selected', type);
+    
+    document.querySelectorAll('.account-btn').forEach(btn => {
+      btn.classList.toggle('active', (type === 'user' && btn.classList.contains('user-btn')) || 
+                                     (type === 'organizer' && btn.classList.contains('organizer-btn')));
+    });
 
-  function socialLogin(provider) {
+    // Vibration feedback
+    if (navigator.vibrate) navigator.vibrate(10);
+  };
+
+  window.socialLogin = async function(provider) {
     showToast(`Connexion via ${provider}...`, 'info');
-    setTimeout(() => {
-      YP.user = { name: 'Utilisateur', email: 'user@gmail.com' };
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: provider.toLowerCase(),
+    });
+    if (error) {
+      showToast('Erreur: ' + error.message, 'error');
+    }
+  };
+
+  window.handleLogin = async function() {
+    const email = document.getElementById('login-email').value;
+    const pwd = document.getElementById('login-pwd').value;
+    if (!email || !pwd) { showToast('Remplissez tous les champs', 'error'); return; }
+    
+    showToast('Connexion en cours...', 'info');
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email,
+      password: pwd,
+    });
+
+    if (error) {
+      showToast('Erreur: ' + error.message, 'error');
+    } else {
+      YP.user = { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.first_name || 'User' };
       YP.saveUser();
       showToast('🎉 Connecté avec succès !', 'success');
       setTimeout(() => window.location.href = 'index.html', 1200);
-    }, 1500);
-  }
+    }
+  };
 
-  function doRegister() {
+  window.doRegister = async function() {
     const cgu = document.getElementById('reg-cgu');
     if (!cgu.checked) { showToast('Acceptez les CGU pour continuer', 'error'); return; }
     const prenom = document.getElementById('reg-prenom').value;
+    const nom = document.getElementById('reg-nom').value;
     const email = document.getElementById('reg-email').value;
-    if (!prenom || !email) { showToast('Remplissez tous les champs obligatoires', 'error'); return; }
-    YP.user = { name: prenom, email, type: accountType };
-    YP.saveUser();
-    showToast('🎉 Bienvenue sur YourPass !', 'success');
-    setTimeout(() => window.location.href = accountType === 'organizer' ? 'ads.html' : 'index.html', 1200);
-  }
+    const pwd = document.getElementById('reg-pwd').value;
+    if (!prenom || !email || !pwd) { showToast('Remplissez tous les champs obligatoires', 'error'); return; }
+    
+    showToast('Création du compte...', 'info');
+    const { data, error } = await supabase.auth.signUp({
+      email: email,
+      password: pwd,
+      options: {
+        data: {
+          first_name: prenom,
+          last_name: nom,
+          account_type: accountType
+        }
+      }
+    });
+
+    if (error) {
+      showToast('Erreur: ' + error.message, 'error');
+    } else {
+      YP.user = { id: data.user?.id, name: prenom, email, type: accountType };
+      YP.saveUser();
+      showToast('🎉 Bienvenue sur YourPass ! Merci de vérifier votre email.', 'success');
+      setTimeout(() => window.location.href = accountType === 'organizer' ? 'ads.html' : 'index.html', 2000);
+    }
+  };
 </script>
+  <script type="module" src="layout.js"></script>
 </body>
 </html>

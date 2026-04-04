@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Organisateur - YourPass Live</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Keep only dashboard specific tweaks or override common ones */
+            --bg-panel: rgba(255, 255, 255, 0.03);
+            --bg-panel-hover: rgba(255, 255, 255, 0.05);
+            --accent-glow: rgba(245, 158, 11, 0.2);
+        }
+
+        body {
+            background-color: var(--dark);
+            color: var(--text);
+            min-height: 100vh;
+            display: block; /* Removing flex sidebar layout as it will be in the top nav or separate component if needed */
+        }
+
+        /* Dashboard Specific Premium UI */
+        .main-content {
+            padding: 40px 5%;
+            max-width: 1400px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        .header-title { font-size: 2rem; font-weight: 800; letter-spacing: -0.5px; }
+        
+        .export-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white; padding: 12px 24px; border-radius: 12px; font-weight: 600;
+            box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+            transition: var(--transition);
+        }
+        .export-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+
+        /* KPIS - Using style.css cards */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px; }
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+        .kpi-card:hover { border-color: var(--primary-light); transform: translateY(-5px); }
+        .kpi-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px;
+            background: linear-gradient(90deg, var(--primary), transparent);
+        }
+        .kpi-title { color: var(--text-dim); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+        .kpi-value { font-size: 2.2rem; font-weight: 800; display: flex; align-items: baseline; gap: 8px; }
+        .kpi-unit { font-size: 0.9rem; color: var(--text-dim); font-weight: 500; }
+
+        /* Panels */
+        .dash-grid { display: grid; grid-template-columns: 1.8fr 1.2fr; gap: 24px; }
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+        }
+        .panel-header { font-size: 1.1rem; font-weight: 700; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .pulse { width: 10px; height: 10px; background: var(--success); border-radius: 50%; box-shadow: 0 0 15px var(--success); animation: pulse 2s infinite; }
+        
+        /* Scan List */
+        .scan-list { display: flex; flex-direction: column; gap: 12px; }
+        .scan-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px; background: rgba(255,255,255,0.03); border-radius: 12px; border-left: 4px solid var(--success);
+            transition: 0.2s;
+        }
+        .scan-item:hover { background: rgba(255,255,255,0.06); }
+        .scan-item.vip { border-left-color: var(--accent); }
+        .scan-item.invalid { border-left-color: var(--danger); }
+
+        #loader { position: fixed; inset: 0; background: var(--dark); z-index: 2000; display: flex; flex-direction:column; align-items: center; justify-content: center; font-size: 1rem; gap: 20px; }
+        .spinner { width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p>Connexion au flux en temps réel YourPass...</p>
+    </div>
+
+    <!-- Layout.js will handle Header & Sidebar if needed, here we focus on main content -->
+    <main class="main-content">
+        <header class="header">
+            <div>
+                <div class="badge badge-purple" style="margin-bottom:8px;">Live Analytics</div>
+                <h1 class="header-title">Vision Organisateur</h1>
+                <p style="color:var(--text-muted); font-size:0.95rem; margin-top:0.3rem;" id="event-name-display">Initialisation...</p>
+            </div>
+            <button class="export-btn" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i> Exporter Data</button>
+        </header>
+
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-title">Billets Vendus</div>
+                <div class="kpi-value"><span id="kpi-sold">0</span><span class="kpi-unit">pass</span></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Revenu Brut</div>
+                <div class="kpi-value"><span id="kpi-gross">0</span><span class="kpi-unit">FCFA</span></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Net Organisateur</div>
+                <div class="kpi-value" style="color:var(--success)"><span id="kpi-net">0</span><span class="kpi-unit">FCFA</span></div>
+                <div style="font-size:0.7rem; color:var(--text-dim); margin-top:4px;">Après commission 5% YourPass</div>
+            </div>
+        </section>
+
+        <section class="dash-grid">
+            <!-- Graph -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Performance (Entrées / Minute)</span>
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem; color:var(--success); font-weight:700;">
+                        LIVE <div class="pulse"></div>
+                    </div>
+                </div>
+                <div style="height:300px; position:relative;">
+                    <canvas id="scanChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Scans -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Validation Immédiate</span>
+                </div>
+                <div class="scan-list" id="scan-list">
+                    <div style="color:var(--text-dim); font-size:0.85rem; text-align:center; padding: 40px 0; border: 1px dashed var(--card-border); border-radius:12px;">Aucun scan détecté pour le moment</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+
+        import { supabase } from './supabase-client.js';
+
+        let orgId = null;
+        let eventFilter = null; // Optionnel : restreindre à un Event ID via URL ?event=UUID
+        
+        let ticketsSold = 0;
+        let grossRevenue = 0;
+
+        let scanHistoryCount = [0,0,0,0,0,0,0,0,0,0]; // 10 past minutes slots
+
+        let chartInstance = null;
+        const csvDataRows = [];
+
+        async function initDashboard() {
+            // Permission de Notification Web Push
+            if (Notification.permission !== "granted") {
+                Notification.requestPermission();
+            }
+
+            // 1. Auth Guard
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'connexion.html';
+                return;
+            }
+
+            orgId = session.user.id;
+            
+            // Check privilège (Si vous avez implémenté public.is_admin())
+            const type = session.user.user_metadata?.account_type;
+            if (type !== 'admin' && type !== 'organizer') {
+                alert("Accès strictement réservé aux Organisateurs ou Administrateurs.");
+                window.location.href = 'index.html';
+                return;
+            }
+
+            document.getElementById('loader').style.display = 'none';
+
+            // 2. Setup Chart.js
+            const ctx = document.getElementById('scanChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['-9m', '-8m', '-7m', '-6m', '-5m', '-4m', '-3m', '-2m', '-1m', 'Maintenant'],
+                    datasets: [{
+                        label: 'Entrées validées',
+                        data: scanHistoryCount,
+                        borderColor: '#7C3AED',
+                        backgroundColor: 'rgba(124, 58, 237, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
+                        x: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
+                    },
+                    plugins: { legend: { display:false } }
+                }
+            });
+
+            // Avance le graphique chaque minute
+            setInterval(() => {
+                scanHistoryCount.shift();
+                scanHistoryCount.push(0);
+                chartInstance.update();
+            }, 60000);
+
+            // 3. Charger Stats Historiques
+            await loadInitialStats();
+
+            // 4. Configurer Realtime Subscribers
+            setupRealtime();
+        }
+
+        async function loadInitialStats() {
+            // Dans un vrai cas métier complexe, on utilise la vue v_active_events ou RPC.
+            // Pour le Live Dashboard, on agrège depuis orders payés (pour ce org)
+            
+            // Note: Si org, filtrer les events de l'org.
+            let eventsQuery = supabase.from('events').select('id, title');
+            if (sessionStorage.getItem('yp_user')) {
+                // If organizer, filter (Simplified)
+            }
+            const { data: evts } = await eventsQuery;
+            const validEventIds = evts?.map(e => e.id) || [];
+            
+            if(validEventIds.length > 0) {
+                document.getElementById('event-name-display').textContent = evts.length === 1 ? evts[0].title : `Global (Tous vos événements)`;
+            }
+
+            // Commandes Payées
+            const { data: orders } = await supabase.from('orders')
+                .select('quantity, total_amount, customer_name, customer_email, status, ticket_types(name)')
+                .in('event_id', validEventIds)
+                .eq('status', 'paid');
+            
+            if (orders) {
+                orders.forEach(o => {
+                    ticketsSold += o.quantity;
+                    grossRevenue += o.total_amount;
+                    csvDataRows.push([o.customer_name, o.customer_email, o.ticket_types?.name, o.quantity, o.total_amount]);
+                });
+                updateStatsUI();
+            }
+
+            // Scans récents
+            const { data: scans } = await supabase.from('scan_logs')
+                .select('ticket_ref, scanned_at, result')
+                .in('event_id', validEventIds)
+                .order('scanned_at', { ascending: false })
+                .limit(5);
+
+            if (scans) {
+                document.getElementById('scan-list').innerHTML = '';
+                scans.reverse().forEach(s => appendScanNode(s));
+            }
+        }
+
+        function updateStatsUI() {
+            document.getElementById('kpi-sold').textContent = ticketsSold.toLocaleString('fr-FR');
+            document.getElementById('kpi-gross').textContent = grossRevenue.toLocaleString('fr-FR');
+            
+            // Frais MyPass (ex: 5%)
+            const net = Math.round(grossRevenue * 0.95);
+            document.getElementById('kpi-net').textContent = net.toLocaleString('fr-FR');
+        }
+
+        function setupRealtime() {
+            const channel = supabase.channel('dashboard_metrics');
+
+            // Listen to new orders
+            channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, payload => {
+                if (payload.new.status === 'paid' && payload.old.status !== 'paid') {
+                    // Nouvel Achat Réussi
+                    ticketsSold += payload.new.quantity;
+                    grossRevenue += payload.new.total_amount;
+                    csvDataRows.push([payload.new.customer_name, payload.new.customer_email, "Billet", payload.new.quantity, payload.new.total_amount]);
+                    updateStatsUI();
+
+                    // Web Push VIP check 
+                    // Dans cet exemple, on simule si total_amount > 5000 comme indicateur VIP (si ticket_type non fetch)
+                    if (payload.new.total_amount > 5000 && Notification.permission === "granted") {
+                        new Notification("Nouveau V.I.P !", {
+                            body: `${payload.new.customer_name} vient d'acheter ${payload.new.quantity} places Premium.`,
+                            icon: 'https://cdn-icons-png.flaticon.com/512/5610/5610944.png'
+                        });
+                    }
+                }
+            });
+
+            // Listen to Scans
+            channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'scan_logs' }, payload => {
+                const s = payload.new;
+                
+                // Si scan ok, incrémenter le graphe de la minute courante
+                if (s.result === 'valid') {
+                    scanHistoryCount[scanHistoryCount.length - 1] += 1;
+                    chartInstance.update();
+                }
+
+                appendScanNode(s);
+            });
+
+            channel.subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                    console.log('Realtime connected!');
+                }
+            });
+        }
+
+        function appendScanNode(s) {
+            const list = document.getElementById('scan-list');
+            
+            // Remove empty placeholder
+            if(list.innerText.includes("En attente")) list.innerHTML = '';
+            
+            // Keep max 5 elements
+            if(list.children.length >= 5) list.removeChild(list.lastChild);
+
+            const div = document.createElement('div');
+            
+            let statusText = "ACCÈS AUTORISÉ";
+            let cssClass = "";
+            let timeStr = new Date(s.scanned_at).toLocaleTimeString();
+
+            if (s.result === 'invalid' || s.result === 'cancelled' || s.result === 'wrong_event') {
+                statusText = "REFUSÉ (" + s.result + ")";
+                cssClass = "invalid";
+            } else if (s.result === 'already_used') {
+                statusText = "DÉJÀ SCANNÉ";
+                cssClass = "invalid";
+            }
+            
+            // On peut ajouter la class 'vip' ici si on récupère l'info
+            div.className = `scan-item ${cssClass}`;
+            div.innerHTML = `
+                <div>
+                    <div style="font-weight:600; font-size:0.95rem; margin-bottom:0.2rem;">${s.ticket_ref.substring(0,12)}...</div>
+                    <div style="font-size:0.75rem; color:var(--text-muted);">${timeStr} · ${s.scanned_by || 'Porte 1'}</div>
+                </div>
+                <div style="font-size:0.8rem; font-weight:700;">${statusText}</div>
+            `;
+            
+            list.insertBefore(div, list.firstChild);
+        }
+
+        window.exportCSV = function() {
+            let csvContent = "data:text/csv;charset=utf-8,Nom Client,Email,Type,Quantité,Total\n"
+                + csvDataRows.map(e => e.join(",")).join("\n");
+            
+            var encodedUri = encodeURI(csvContent);
+            var link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Export_ventes_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = initDashboard;
+    </script>
+  <script type="module" src="layout.js"></script>
+</body>
+</html>

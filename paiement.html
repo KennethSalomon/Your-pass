@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,6 +19,7 @@
       margin: 0 auto;
       position: relative;
     }
+
     .ticket-visual::before {
       content: '';
       position: absolute;
@@ -29,6 +31,7 @@
       border-radius: 50%;
       transform: translateY(-50%);
     }
+
     .ticket-visual::after {
       content: '';
       position: absolute;
@@ -40,11 +43,13 @@
       border-radius: 50%;
       transform: translateY(-50%);
     }
+
     .ticket-top {
       padding: 28px;
       position: relative;
       overflow: hidden;
     }
+
     .ticket-top::before {
       content: '';
       position: absolute;
@@ -52,25 +57,29 @@
       right: -40px;
       width: 120px;
       height: 120px;
-      background: radial-gradient(circle, rgba(124,58,237,.3), transparent);
+      background: radial-gradient(circle, rgba(124, 58, 237, .3), transparent);
       border-radius: 50%;
     }
+
     .ticket-divider {
       border: none;
-      border-top: 2px dashed rgba(255,255,255,.12);
+      border-top: 2px dashed rgba(255, 255, 255, .12);
       margin: 0 16px;
     }
+
     .ticket-bottom {
       padding: 24px 28px;
       display: flex;
       align-items: center;
       gap: 20px;
     }
+
     .ticket-info-row {
       display: flex;
       gap: 24px;
       flex-wrap: wrap;
     }
+
     .ticket-info-item .ti-label {
       font-size: .7rem;
       color: var(--text-dim);
@@ -78,244 +87,233 @@
       letter-spacing: .5px;
       margin-bottom: 2px;
     }
+
     .ticket-info-item .ti-value {
       font-size: .88rem;
       font-weight: 700;
     }
-    .confetti { position: fixed; pointer-events: none; z-index: 9998; }
+
+    .confetti {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9998;
+    }
   </style>
 </head>
+
 <body>
 
-<!-- NAVBAR MINIMAL -->
-<nav class="navbar">
-  <a href="index.html" class="nav-logo"><div class="logo-icon">🎫</div><span>Your<span class="highlight">Pass</span></span></a>
-  <div class="nav-actions">
-    <a href="index.html" class="btn btn-ghost btn-sm">Retour à l'accueil</a>
-  </div>
-</nav>
+  <!-- NAVBAR MINIMAL -->
+  
 
-<!-- SUCCESS PAGE -->
-<div class="success-container">
-  <div style="width:100%; max-width:560px; text-align:center;">
-
-    <!-- Success check -->
-    <div class="success-check">✅</div>
-
-    <div class="badge badge-green" style="margin-bottom:16px;">Billet confirmé !</div>
-    <h1 style="font-size:2rem; margin-bottom:12px;">Vous êtes inscrit ! 🎉</h1>
-    <p style="font-size:1rem; line-height:1.7; max-width:400px; margin:0 auto 36px;">
-      Votre billet a été généré. Présentez le QR code à l'entrée — et profitez bien !
-    </p>
-
-    <!-- TICKET -->
-    <div class="ticket-visual reveal">
-      <div class="ticket-top">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
-          <div class="nav-logo" style="font-size:1rem;">
-            <div class="logo-icon" style="width:26px;height:26px;font-size:.7rem;">🎫</div>
-            <span>Your<span style="color:var(--accent)">Pass</span></span>
-          </div>
-          <span class="badge badge-purple">Standard</span>
-        </div>
-        <div style="font-size:1.25rem; font-weight:800; margin-bottom:6px;" id="ticket-event">Cotonou Sound Festival</div>
-        <div style="font-size:.85rem; color:var(--text-muted); margin-bottom:20px;">Édition Spéciale 2025</div>
-        <div class="ticket-info-row">
-          <div class="ticket-info-item">
-            <div class="ti-label">Date</div>
-            <div class="ti-value">15 Mars 2025</div>
-          </div>
-          <div class="ticket-info-item">
-            <div class="ti-label">Heure</div>
-            <div class="ti-value">20:00</div>
-          </div>
-          <div class="ticket-info-item">
-            <div class="ti-label">Lieu</div>
-            <div class="ti-value">Stade de l'Amitié</div>
-          </div>
-        </div>
-      </div>
-
-      <hr class="ticket-divider">
-
-      <div class="ticket-bottom">
-        <!-- QR CODE -->
-        <div style="flex-shrink:0;">
-          <div id="ticket-qr" data-qr="YP-EVT001-USR42-STD-2025" style="width:110px; height:110px;"></div>
-        </div>
-        <div style="flex:1; text-align:left;">
-          <div style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">Référence</div>
-          <div style="font-size:.88rem; font-weight:700; font-family:monospace; color:var(--primary-light); margin-bottom:12px;">YP-EVT001-USR42-STD</div>
-          <div style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">Titulaire</div>
-          <div style="font-size:.88rem; font-weight:600;">Koffi Mensah</div>
-          <div style="margin-top:10px;">
-            <span class="badge badge-green" style="font-size:.7rem;">✅ Valide</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ACTIONS -->
-    <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px;">
-      <button class="btn btn-primary btn-lg" onclick="downloadTicket()">
-        <i class="fa-solid fa-download"></i> Télécharger
-      </button>
-      <button class="btn btn-ghost btn-lg" onclick="shareTicket()">
-        <i class="fa-solid fa-share-nodes"></i> Partager
-      </button>
-    </div>
-
-    <!-- INFO BOXES -->
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:28px;">
-      <div style="background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.2); border-radius:12px; padding:16px; text-align:left;">
-        <div style="font-size:1.2rem; margin-bottom:6px;">📧</div>
-        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Email envoyé</div>
-        <div style="font-size:.75rem; color:var(--text-dim);">Votre billet est dans votre boîte mail.</div>
-      </div>
-      <div style="background:rgba(124,58,237,.06); border:1px solid rgba(124,58,237,.2); border-radius:12px; padding:16px; text-align:left;">
-        <div style="font-size:1.2rem; margin-bottom:6px;">💼</div>
-        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Dans votre Wallet</div>
-        <div style="font-size:.75rem; color:var(--text-dim);">Retrouvez ce billet dans Mon Wallet.</div>
-      </div>
-    </div>
-
-    <!-- REMBOURSEMENT RAPPEL -->
-    <div style="background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.2); border-radius:12px; padding:16px 20px; margin-top:16px; display:flex; gap:12px; align-items:flex-start; text-align:left;">
-      <div style="font-size:1.2rem; flex-shrink:0;">💡</div>
-      <div>
-        <div style="font-size:.85rem; font-weight:600; color:var(--accent); margin-bottom:4px;">Rappel — Remboursement J-2</div>
-        <div style="font-size:.78rem; color:var(--text-muted);">Vous pouvez annuler et obtenir un remboursement intégral jusqu'au <strong style="color:var(--text);">13 Mars 2025 à minuit</strong>.</div>
-      </div>
-    </div>
-
-    <!-- BACK -->
-    <div style="margin-top:32px;">
-      <a href="events.html" class="btn btn-ghost">
-        <i class="fa-solid fa-calendar"></i> Découvrir d'autres événements
-      </a>
+  <!-- SUCCESS PAGE -->
+  <div class="success-container" id="loading-container"
+    style="display:flex; justify-content:center; align-items:center; min-height:60vh;">
+    <div class="page-loader" style="position:static;">
+      <div class="spinner"></div>
+      <div style="margin-top:16px; font-weight:600;">Vérification de votre billet en cours...</div>
     </div>
   </div>
-</div>
 
-<script src="main.js"></script>
-<script>
-  // ══════════════════════════════════════════════════════════════
-  //  SUCCESS PAGE — Données dynamiques depuis FedaPay + session
-  // ══════════════════════════════════════════════════════════════
+  <div class="success-container" id="ticket-container" style="display:none;">
+    <div style="width:100%; max-width:560px; text-align:center;">
 
-  // 1. Lire les paramètres retournés par FedaPay dans l'URL
-  const params     = new URLSearchParams(window.location.search);
-  const txId       = params.get('id')     || sessionStorage.getItem('yp_pending_tx') || '';
-  const txStatus   = params.get('status') || '';
+      <!-- Success check -->
+      <div class="success-check">✅</div>
 
-  // 2. Lire les données client sauvegardées avant la redirection
-  const customer   = JSON.parse(sessionStorage.getItem('yp_customer') || '{}');
-  const order      = JSON.parse(sessionStorage.getItem('yp_order')    || '{}');
+      <div class="badge badge-green" style="margin-bottom:16px;" id="status-badge">Billet confirmé !</div>
+      <h1 style="font-size:2rem; margin-bottom:12px;" id="status-title">Vous êtes inscrit ! 🎉</h1>
+      <p style="font-size:1rem; line-height:1.7; max-width:400px; margin:0 auto 36px;" id="status-desc">
+        Votre billet a été généré. Présentez le QR code à l'entrée — et profitez bien !
+      </p>
 
-  // 3. Générer un ID billet unique lisible
-  const ticketRef  = txId
-    ? 'YP-' + txId.toString().slice(-6).toUpperCase()
-    : 'YP-' + Date.now().toString(36).toUpperCase().slice(-6);
+      <!-- TICKET -->
+      <div class="ticket-visual reveal" id="ticket-card" style="display:none;">
+        <div class="ticket-top">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
+            <div class="nav-logo" style="font-size:1rem;">
+              <div class="logo-icon" style="width:26px;height:26px;font-size:.7rem;">🎫</div>
+              <span>Your<span style="color:var(--accent)">Pass</span></span>
+            </div>
+            <span class="badge badge-purple" id="ticket-type">Standard</span>
+          </div>
+          <div style="font-size:1.25rem; font-weight:800; margin-bottom:6px;" id="ticket-event">Chargement...</div>
+          <div style="font-size:.85rem; color:var(--text-muted); margin-bottom:20px;" id="ticket-ref">Référence</div>
+          <div class="ticket-info-row">
+            <div class="ticket-info-item">
+              <div class="ti-label">Montant</div>
+              <div class="ti-value" id="ticket-price">0 FCFA</div>
+            </div>
+          </div>
+        </div>
 
-  // ── Paiement annulé ou échoué ? ────────────────────────────────
-  if (txStatus && txStatus !== 'approved' && txStatus !== 'paid') {
-    document.querySelector('.success-check').textContent = '❌';
-    document.querySelector('.badge.badge-green').textContent = 'Paiement non validé';
-    document.querySelector('h1').textContent = 'Paiement non finalisé';
-    document.querySelector('.success-container p').textContent =
-      'Le paiement a été annulé ou refusé. Aucun montant n\'a été débité. Vous pouvez réessayer.';
-  }
+        <hr class="ticket-divider">
 
-  // ── Remplir les éléments du ticket ─────────────────────────────
-  const eventName  = customer.event      || order.event      || 'Votre événement';
-  const eventDate  = customer.eventDate  || order.date       || '—';
-  const eventVenue = customer.eventVenue || order.venue      || 'Cotonou, Bénin';
-  const ticketType = customer.ticketType || order.type       || 'Standard';
-  const holderName = [customer.firstname, customer.lastname].filter(Boolean).join(' ') || 'Titulaire';
-  const amount     = customer.amount     || order.total      || 0;
+        <div class="ticket-bottom">
+          <!-- QR CODE -->
+          <div style="flex-shrink:0;">
+            <canvas id="ticket-qr-canvas"
+              style="width:110px; height:110px; background:white; border-radius:8px; display:block;"></canvas>
+          </div>
+          <div style="flex:1; text-align:left; margin-left: 12px;">
+            <div
+              style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">
+              Référence Ticket</div>
+            <div
+              style="font-size:.88rem; font-weight:700; font-family:monospace; color:var(--primary-light); margin-bottom:12px;"
+              id="ticket-ref-bottom">---</div>
+            <div
+              style="font-size:.7rem; color:var(--text-dim); margin-bottom:2px; text-transform:uppercase; letter-spacing:.5px;">
+              Titulaire</div>
+            <div style="font-size:.88rem; font-weight:600;" id="ticket-holder">---</div>
+            <div style="margin-top:10px;">
+              <span class="badge badge-green" style="font-size:.7rem;" id="ticket-status">✅ Valide</span>
+            </div>
+          </div>
+        </div>
+      </div>
 
-  // Nom de l'événement dans le ticket
-  const ticketEventEl = document.getElementById('ticket-event');
-  if (ticketEventEl) ticketEventEl.textContent = eventName;
+      <!-- ACTIONS -->
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px;">
+        <button class="btn btn-primary btn-lg" onclick="downloadTicket()">
+          <i class="fa-solid fa-download"></i> Télécharger
+        </button>
+        <button class="btn btn-ghost btn-lg" onclick="shareTicket()">
+          <i class="fa-solid fa-share-nodes"></i> Partager
+        </button>
+      </div>
 
-  // Référence
-  document.querySelector('[style*="font-family:monospace"], .ticket-bottom [style*="monospace"]')
-    ?.querySelectorAll('div')
-    .forEach(el => { if (el.textContent.includes('YP-EVT001')) el.textContent = ticketRef; });
+      <!-- INFO BOXES -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:28px;">
+        <div
+          style="background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.2); border-radius:12px; padding:16px; text-align:left;">
+          <div style="font-size:1.2rem; margin-bottom:6px;">📧</div>
+          <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;" id="email-status">Préparation...</div>
+          <div style="font-size:.75rem; color:var(--text-dim);">Votre billet sera envoyé.</div>
+        </div>
+        <div
+          style="background:rgba(124,58,237,.06); border:1px solid rgba(124,58,237,.2); border-radius:12px; padding:16px; text-align:left;">
+          <div style="font-size:1.2rem; margin-bottom:6px;">💼</div>
+          <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Dans votre Wallet</div>
+          <div style="font-size:.75rem; color:var(--text-dim);">Retrouvez ce billet dans Profil.</div>
+        </div>
+      </div>
 
-  // Titulaire
-  const holderEls = document.querySelectorAll('.ticket-bottom div');
-  holderEls.forEach(el => {
-    if (el.textContent.trim() === 'Koffi Mensah') el.textContent = holderName;
-  });
+      <!-- BACK -->
+      <div style="margin-top:32px;">
+        <a href="events.html" class="btn btn-ghost">
+          <i class="fa-solid fa-calendar"></i> Découvrir d'autres événements
+        </a>
+      </div>
+    </div>
+  </div>
 
-  // Type de billet (badge)
-  const typeBadge = document.querySelector('.ticket-top .badge-purple');
-  if (typeBadge) typeBadge.textContent = ticketType;
+  <script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script type="module">
+    import { supabase } from './supabase-client.js';
 
-  // Infos date / lieu dans le ticket
-  const tiValues = document.querySelectorAll('.ti-value');
-  if (tiValues[0]) tiValues[0].textContent = eventDate  || '—';
-  if (tiValues[2]) tiValues[2].textContent = eventVenue || '—';
+    // 1. Lire les paramètres FedaPay
+    const params = new URLSearchParams(window.location.search);
+    const txId = params.get('id');
+    const txStatus = params.get('status') || '';
 
-  // Remplir avec les valeurs du DOM (pour le partage)
-  document.title = `Billet ${eventName} — YourPass`;
+    const loadingContainer = document.getElementById('loading-container');
+    const ticketContainer = document.getElementById('ticket-container');
 
-  // ── Générer le QR Code avec les vraies données ──────────────────
-  const qrEl = document.getElementById('ticket-qr');
-  if (qrEl) {
-    const qrData = JSON.stringify({ ref: ticketRef, tx: txId, ev: eventName, holder: holderName });
-    qrEl.dataset.qr = qrData;
-    generateQRCode(qrEl, qrData);
-  }
-
-  // Mettre à jour la référence textuelle sous le QR
-  const refTextEl = document.querySelector('.ticket-bottom [style*="primary-light"]');
-  if (refTextEl) refTextEl.textContent = ticketRef;
-
-  // ── Appel API send-ticket (envoyer le billet par email) ─────────
-  async function sendTicketEmail() {
-    if (!customer.email || !txId) return; // Pas d'email ou pas de TX → skip
-    try {
-      const res = await fetch('/api/send-ticket', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          transactionId: txId,
-          email:         customer.email,
-          name:          holderName,
-          eventName,
-          eventDate,
-          eventVenue,
-          ticketType,
-          amount
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        const emailBox = document.querySelector('[style*="rgba(16,185,129"]');
-        if (emailBox) {
-          emailBox.querySelector('[style*="font-size:.75rem"]').textContent =
-            `Billet envoyé à ${customer.email}`;
-        }
+    async function fetchTicketData() {
+      if (!txId) {
+        showError("Aucune transaction trouvée.");
+        return;
       }
-    } catch (err) {
-      console.warn('[YourPass] Email non envoyé:', err.message);
+
+      if (txStatus && txStatus !== 'approved' && txStatus !== 'paid') {
+        showError("Le paiement a été annulé ou refusé.");
+        return;
+      }
+
+      try {
+        // Fetch from Supabase - Wait up to 5 times for webhook to complete processing
+        let ticket = null;
+        let eventData = null;
+
+        for (let i = 0; i < 5; i++) {
+          const { data, error } = await supabase
+            .from('tickets')
+            .select('*, events(title, event_date, location)')
+            .eq('payment_id', txId)
+            .limit(1);
+
+          if (data && data.length > 0) {
+            ticket = data[0];
+            eventData = ticket.events;
+            break;
+          }
+          // Attendre 2 secondes avant de réeessayer
+          await new Promise(r => setTimeout(r, 2000));
+        }
+
+        if (!ticket) {
+          showError("Le paiement est validé mais le billet n'est pas encore généré. Veuillez rafraîchir la page dans quelques instants.");
+          return;
+        }
+
+        renderTicket(ticket, eventData);
+
+      } catch (err) {
+        console.error(err);
+        showError("Erreur lors de la récupération du billet.");
+      }
     }
-  }
 
-  // Nettoyer sessionStorage après usage
-  sessionStorage.removeItem('yp_pending_tx');
-  sessionStorage.removeItem('yp_customer');
+    function showError(msg) {
+      loadingContainer.style.display = 'none';
+      ticketContainer.style.display = 'block';
+      document.querySelector('.success-check').textContent = '❌';
+      document.getElementById('status-badge').className = 'badge badge-red';
+      document.getElementById('status-badge').textContent = 'Erreur';
+      document.getElementById('status-title').textContent = 'Oups !';
+      document.getElementById('status-desc').textContent = msg;
+      document.getElementById('ticket-card').style.display = 'none';
+    }
 
-  // ── Confettis ───────────────────────────────────────────────────
-  function launchConfetti() {
-    const colors = ['#7C3AED', '#A78BFA', '#F59E0B', '#10B981', '#EC4899'];
-    for (let i = 0; i < 60; i++) {
-      const div = document.createElement('div');
-      div.className = 'confetti';
-      const size = 6 + Math.random() * 8;
-      div.style.cssText = `
+    function renderTicket(ticket, eventData) {
+      loadingContainer.style.display = 'none';
+      ticketContainer.style.display = 'block';
+      document.getElementById('ticket-card').style.display = 'block';
+
+      document.getElementById('ticket-event').textContent = eventData.title;
+      document.getElementById('ticket-ref').textContent = `Date: ${new Date(eventData.event_date).toLocaleString('fr-FR')}`;
+      document.getElementById('ticket-type').textContent = ticket.ticket_type;
+      document.getElementById('ticket-price').textContent = `${ticket.amount.toLocaleString('fr-FR')} FCFA`;
+
+      document.getElementById('ticket-ref-bottom').textContent = ticket.ticket_ref;
+      document.getElementById('ticket-holder').textContent = ticket.holder_name;
+
+      // Real QR Code Generation
+      const canvas = document.getElementById('ticket-qr-canvas');
+      if (ticket.qr_data) {
+        QRCode.toCanvas(canvas, ticket.qr_data, {
+          width: 110,
+          margin: 1,
+          color: { dark: '#0F0A1E', light: '#FFFFFF' }
+        }, function (error) {
+          if (error) console.error(error);
+        });
+      }
+
+      setTimeout(launchConfetti, 500);
+    }
+
+    fetchTicketData();
+
+    // ── Confettis ───────────────────────────────────────────────────
+    function launchConfetti() {
+      const colors = ['#7C3AED', '#A78BFA', '#F59E0B', '#10B981', '#EC4899'];
+      for (let i = 0; i < 60; i++) {
+        const div = document.createElement('div');
+        div.className = 'confetti';
+        const size = 6 + Math.random() * 8;
+        div.style.cssText = `
         left: ${Math.random() * 100}vw; top: -20px;
         width: ${size}px; height: ${size}px;
         background: ${colors[Math.floor(Math.random() * colors.length)]};
@@ -323,41 +321,43 @@
         animation: confetti-fall ${2 + Math.random() * 3}s ease-in ${Math.random() * 1.5}s forwards;
         opacity: 0.9; transform: rotate(${Math.random() * 360}deg);
       `;
-      document.body.appendChild(div);
-      setTimeout(() => div.remove(), 6000);
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 6000);
+      }
     }
-  }
 
-  const style = document.createElement('style');
-  style.textContent = `
+    const style = document.createElement('style');
+    style.textContent = `
     @keyframes confetti-fall {
       0%   { transform: translateY(0) rotate(0deg);    opacity: 1; }
       100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
     }
   `;
-  document.head.appendChild(style);
+    document.head.appendChild(style);
 
-  // Ne lancer confettis que si paiement validé
-  if (!txStatus || txStatus === 'approved' || txStatus === 'paid') {
-    setTimeout(launchConfetti, 1200);
-    sendTicketEmail();
-  }
-
-  // ── Actions ─────────────────────────────────────────────────────
-  function downloadTicket() {
-    showToast('Téléchargement en cours...', 'info');
-    setTimeout(() => showToast('Billet téléchargé ! 🎫', 'success'), 1500);
-  }
-
-  function shareTicket() {
-    const text = `Mon billet pour ${eventName} — YourPass 🎫`;
-    if (navigator.share) {
-      navigator.share({ title: 'Mon billet YourPass', text, url: window.location.href });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Lien copié !', 'success');
+    // Ne lancer confettis que si paiement validé
+    if (!txStatus || txStatus === 'approved' || txStatus === 'paid') {
+      setTimeout(launchConfetti, 1200);
+      sendTicketEmail();
     }
-  }
-</script>
+
+    // ── Actions ─────────────────────────────────────────────────────
+    function downloadTicket() {
+      showToast('Téléchargement en cours...', 'info');
+      setTimeout(() => showToast('Billet téléchargé ! 🎫', 'success'), 1500);
+    }
+
+    function shareTicket() {
+      const text = `Mon billet pour ${eventName} — YourPass 🎫`;
+      if (navigator.share) {
+        navigator.share({ title: 'Mon billet YourPass', text, url: window.location.href });
+      } else {
+        navigator.clipboard.writeText(window.location.href);
+        showToast('Lien copié !', 'success');
+      }
+    }
+  </script>
+  <script type="module" src="layout.js"></script>
 </body>
+
 </html>

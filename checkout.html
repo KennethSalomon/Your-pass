@@ -15,35 +15,7 @@
 </head>
 <body>
     <!-- Navigation -->
-   <nav class="navbar">
-    <div class="nav-container">
-        <div class="logo">
-            <img src="image video/téléchargement (1).png" alt="YourPass Logo">
-        </div>
-
-        <ul class="nav-menu" id="navMenu">
-            <li><a href="index.html" class="nav-link active">Accueil</a></li>
-            <li><a href="events.html" class="nav-link">Événements</a></li>
-            <li><a href="ads.html" class="nav-link">Partenaires</a></li>
-            <li><a href="connexion.html" class="nav-link">Connexion</a></li>
-            <li><a href="contact.html" class="nav-link">Contact</a></li>
-            <li><a href="dashboard.html" class="nav-link">Profil</a></li>
-           
-            <div class="nav-indicator"></div>
-        </ul>
-
-        <div class="nav-actions">
-            <button class="theme-toggle">
-                <span class="theme-icon">☀️</span>
-            </button>
-            <button class="menu-toggle">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
-        </div>
-    </div>
-</nav>
+   
 
     <!-- Checkout Content -->
     <main class="checkout-main">
@@ -321,29 +293,68 @@
     <script src="js/main.js"></script>
     <script src="supabase-auth.js"></script>
     <script src="js/profile.js"></script>
-    <script>
+<script type="module">
+        import { supabase } from './supabase-client.js';
+
         // Checkout Page JavaScript
         let currentStep = 1;
         let orderData = null;
         let discountAmount = 0;
         let selectedPaymentMethod = 'card';
+        // Get URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const eventId = urlParams.get('event');
+        const typeId = urlParams.get('type') || null;
+        const requestedQty = parseInt(urlParams.get('qty') || '1');
 
         // Initialize checkout page
-        document.addEventListener('DOMContentLoaded', function() {
+        window.addEventListener('DOMContentLoaded', function() {
             loadOrderData();
             setupFormValidation();
             setupCardFormatting();
         });
 
-        // Load order data from localStorage
-        function loadOrderData() {
-            const savedOrder = localStorage.getItem('orderData');
-            if (savedOrder) {
-                orderData = JSON.parse(savedOrder);
+        // Load order data from Supabase securely
+        async function loadOrderData() {
+            if (!eventId) {
+                window.location.href = 'events.html';
+                return;
+            }
+
+            try {
+                // Requête sécurisée vers Supabase
+                // Si typeId est fourni on prend ce ticket type, sinon le premier trouvé / standard
+                let query = supabase.from('events').select('*, ticket_types(id, name, price)').eq('id', eventId).single();
+                const { data: ev, error } = await query;
+                
+                if (error || !ev) throw error;
+
+                const ticketType = typeId 
+                    ? ev.ticket_types.find(t => t.id === typeId) 
+                    : ev.ticket_types[0];
+                
+                if (!ticketType) throw new Error("Aucun type de billet disponible");
+
+                orderData = {
+                    event: {
+                        id: ev.id,
+                        title: ev.title,
+                        venue: ev.venue,
+                        location: ev.location,
+                        date: ev.event_date,
+                        time: ev.event_date ? new Date(ev.event_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '20:00'
+                    },
+                    ticketType: ticketType.name,
+                    ticketTypeId: ticketType.id,
+                    unitPrice: ticketType.price,
+                    quantity: requestedQty
+                };
+
                 displayOrderSummary();
                 calculateTotalPrice();
-            } else {
-                // Redirect to events page if no order data
+            } catch (err) {
+                console.error("Impossible de charger les données: ", err);
+                alert("Erreur: Impossible de charger les données de l'événement.");
                 window.location.href = 'events.html';
             }
         }
@@ -396,7 +407,7 @@
         }
 
         // Navigate between steps
-        function goToStep(step) {
+        window.goToStep = function(step) {
             // Validate current step before proceeding
             if (step > currentStep) {
                 if (!validateCurrentStep()) {
@@ -405,30 +416,19 @@
             }
             
             // Update progress bar
-            document.querySelectorAll('.progress-step').forEach(el => {
-                el.classList.remove('active');
-            });
-            
+            document.querySelectorAll('.progress-step').forEach(el => el.classList.remove('active'));
             for (let i = 1; i <= step; i++) {
                 document.getElementById(`step${i}`).classList.add('active');
             }
             
             // Update form sections
-            document.querySelectorAll('.form-section').forEach(el => {
-                el.classList.remove('active');
-            });
+            document.querySelectorAll('.form-section').forEach(el => el.classList.remove('active'));
             
-            if (step === 1) {
-                document.getElementById('infoSection').classList.add('active');
-            } else if (step === 2) {
-                document.getElementById('paymentSection').classList.add('active');
-            } else if (step === 3) {
-                document.getElementById('confirmationSection').classList.add('active');
-            }
+            if (step === 1) document.getElementById('infoSection').classList.add('active');
+            else if (step === 2) document.getElementById('paymentSection').classList.add('active');
+            else if (step === 3) document.getElementById('confirmationSection').classList.add('active');
             
             currentStep = step;
-            
-            // Scroll to top
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -442,7 +442,7 @@
         }
 
         // Select payment method
-        function selectPaymentMethod(method) {
+        window.selectPaymentMethod = function(method) {
             selectedPaymentMethod = method;
             
             // Update radio buttons
@@ -451,62 +451,95 @@
             });
             
             // Update payment forms
-            document.querySelectorAll('.payment-method').forEach(el => {
-                el.classList.remove('active');
-            });
-            event.target.closest('.payment-method').classList.add('active');
-            
-            document.querySelectorAll('.payment-form').forEach(form => {
-                form.classList.remove('active');
-            });
-            
-            if (method === 'card') {
-                document.getElementById('cardForm').classList.add('active');
-            } else if (method === 'mobile') {
-                document.getElementById('mobileForm').classList.add('active');
+            document.querySelectorAll('.payment-method').forEach(el => el.classList.remove('active'));
+            // This needs to be robust via query or event
+            if(window.event && window.event.target) {
+               const el = window.event.target.closest('.payment-method');
+               if (el) el.classList.add('active');
             }
+            
+            document.querySelectorAll('.payment-form').forEach(form => form.classList.remove('active'));
+            if (method === 'card') document.getElementById('cardForm').classList.add('active');
+            else if (method === 'mobile') document.getElementById('mobileForm').classList.add('active');
         }
 
-        // Process payment
-        function processPayment(event) {
+        // Process payment securely with DB
+        window.processPayment = async function(event) {
             event.preventDefault();
             
             const button = event.target.querySelector('button[type="submit"]');
             const buttonText = button.querySelector('.button-text');
             const loading = button.querySelector('.loading');
             
-            // Show loading state
             button.disabled = true;
             buttonText.style.display = 'none';
             loading.style.display = 'inline-block';
             
-            // Simulate payment processing
-            setTimeout(() => {
-                // Save order confirmation
-                const confirmationData = {
-                    ...orderData,
-                    paymentMethod: selectedPaymentMethod,
-                    orderNumber: generateOrderNumber(),
-                    orderDate: new Date().toISOString(),
-                    totalAmount: getTotalAmount()
+            try {
+                // Check if user is logged in
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session) {
+                    alert("Vous devez être connecté pour continuer.");
+                    window.location.href = 'connexion.html';
+                    return;
+                }
+
+                // Retrieve form info
+                const formData = new FormData(document.getElementById('infoForm'));
+                
+                // Construct total
+                const totalAmount = getTotalAmount();
+                const serviceFee = Math.round(orderData.unitPrice * orderData.quantity * 0.05);
+
+                const mockTxId = 'txn_' + Date.now().toString();
+
+                const orderToInsert = {
+                    user_id: session.user.id,
+                    event_id: orderData.event.id,
+                    ticket_type_id: orderData.ticketTypeId,
+                    fedapay_transaction_id: mockTxId,
+                    quantity: orderData.quantity,
+                    unit_price: orderData.unitPrice,
+                    service_fee: serviceFee,
+                    discount: discountAmount,
+                    total_amount: totalAmount,
+                    status: 'pending',
+                    payment_method: selectedPaymentMethod,
+                    customer_name: formData.get('fullName'),
+                    customer_email: formData.get('email'),
+                    customer_phone: formData.get('phone')
                 };
+
+                const { data: dbOrder, error } = await supabase.from('orders').insert([orderToInsert]).select().single();
+
+                if (error) throw error;
+
+                // --- INTEGRATION FEDAPAY SANDBOX ICI ---
+                // En production, on utiliserait le widget FedaPay avec le totalAmount
+                // Pour notre simulateur, on redirige directement vers webhook avec le txId
                 
-                localStorage.setItem('orderConfirmation', JSON.stringify(confirmationData));
+                // Au lieu du webhook (car nous n'avons pas déployé l'Edge Function), faisons avancer artificiellement
+                // en redirigeant vers paiement.html avec notre mockTxId (normalement, FedaPay fait cette redirection 
+                // et déclenche le Webhook Deno sur FedaPay Event, mais pour tester coté client on triche si pas d'Edge function dispo)
                 
-                // Go to confirmation step
-                goToStep(3);
+                // TODO: Webhook real logic
                 
-                // Reset button
+                setTimeout(() => {
+                    window.location.href = `paiement.html?id=${mockTxId}&status=approved`;
+                }, 1000);
+
+            } catch (err) {
+                console.error("Payment error", err);
+                alert("Une erreur est survenue lors de la création de la commande.");
                 button.disabled = false;
                 buttonText.style.display = 'inline';
                 loading.style.display = 'none';
-            }, 2000);
+            }
         }
 
         // Apply promo code
-        function applyPromoCode() {
+        window.applyPromoCode = function() {
             const promoCode = document.getElementById('promoCode').value.trim().toUpperCase();
-            const promoMessage = document.getElementById('promoMessage');
             
             if (!promoCode) {
                 showPromoMessage('Veuillez entrer un code promo', 'error');
@@ -522,7 +555,7 @@
             
             if (promoCodes[promoCode]) {
                 const discountPercent = promoCodes[promoCode];
-                discountAmount = Math.round(orderData.totalPrice * discountPercent);
+                discountAmount = Math.round((orderData.unitPrice * orderData.quantity) * discountPercent);
                 calculateTotalPrice();
                 showPromoMessage(`Code appliqué ! ${discountPercent * 100}% de réduction`, 'success');
             } else {
@@ -1051,5 +1084,6 @@
             }
         }
     </style>
+  <script type="module" src="layout.js"></script>
 </body>
 </html>

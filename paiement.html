@@ -152,9 +152,9 @@
 
         <div class="ticket-bottom">
           <!-- QR CODE -->
-          <div style="flex-shrink:0;">
+          <div style="flex-shrink:0; position:relative;">
             <canvas id="ticket-qr-canvas"
-              style="width:110px; height:110px; background:white; border-radius:8px; display:block;"></canvas>
+              style="width:110px; height:110px; background:white; border-radius:12px; display:block; box-shadow:0 8px 24px rgba(124, 58, 237, 0.15);"></canvas>
           </div>
           <div style="flex:1; text-align:left; margin-left: 12px;">
             <div
@@ -176,8 +176,8 @@
 
       <!-- ACTIONS -->
       <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px;">
-        <button class="btn btn-primary btn-lg" onclick="downloadTicket()">
-          <i class="fa-solid fa-download"></i> Télécharger
+        <button class="btn btn-primary btn-lg" onclick="downloadTicketPDF()" id="btn-download-pdf">
+          <i class="fa-solid fa-file-pdf"></i> Télécharger PDF
         </button>
         <button class="btn btn-ghost btn-lg" onclick="shareTicket()">
           <i class="fa-solid fa-share-nodes"></i> Partager
@@ -210,6 +210,7 @@
   </div>
 
   <script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script type="module">
     import { supabase } from './supabase-client.js';
 
@@ -287,6 +288,10 @@
       ticketContainer.style.display = 'block';
       document.getElementById('ticket-card').style.display = 'block';
 
+      // Stocker les données globales pour la fonction PDF
+      window.currentTicket = ticket;
+      window.currentEvent = eventData;
+
       document.getElementById('ticket-event').textContent = eventData.title;
       document.getElementById('ticket-ref').textContent = `Date: ${new Date(eventData.event_date).toLocaleString('fr-FR')}`;
       document.getElementById('ticket-type').textContent = ticket.ticket_type;
@@ -351,18 +356,139 @@
     }
 
     // ── Actions ─────────────────────────────────────────────────────
-    function downloadTicket() {
-      showToast('Téléchargement en cours...', 'info');
-      setTimeout(() => showToast('Billet téléchargé ! 🎫', 'success'), 1500);
+    async function downloadTicketPDF() {
+      if (!window.currentTicket || !window.currentEvent) {
+        showToast('Données du billet non disponibles.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-download-pdf');
+      const originalHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Génération...';
+
+      try {
+        const { jsPDF } = window;
+        const ticket = window.currentTicket;
+        const event = window.currentEvent;
+
+        // Créer le document PDF
+        const doc = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        // Fond dégradé luxe (color de fond foncé)
+        doc.setFillColor(15, 10, 30);
+        doc.rect(0, 0, 210, 297, 'F');
+
+        // En-tête
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(28);
+        doc.setFont(undefined, 'bold');
+        doc.text('YourPass', 105, 25, { align: 'center' });
+
+        doc.setFontSize(12);
+        doc.setTextColor(167, 139, 250);
+        doc.setFont(undefined, 'normal');
+        doc.text('Billetterie Digitale du Bénin', 105, 35, { align: 'center' });
+
+        // Titre de l'événement
+        doc.setFontSize(18);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(undefined, 'bold');
+        const eventTitle = event.title.substring(0, 45);
+        doc.text(eventTitle, 105, 50, { align: 'center', maxWidth: 180 });
+
+        // Ligne séparatrice
+        doc.setDrawColor(124, 58, 237);
+        doc.setLineWidth(0.5);
+        doc.line(20, 60, 190, 60);
+
+        // Détails de l'événement
+        doc.setFontSize(11);
+        doc.setTextColor(200, 200, 200);
+        doc.setFont(undefined, 'normal');
+
+        doc.text(`📍 Lieu: ${event.location}`, 20, 72);
+        doc.text(`📅 Date: ${new Date(event.event_date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`, 20, 82);
+        doc.text(`🕐 Heure: ${new Date(event.event_date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, 20, 92);
+
+        // Infos du titulaire
+        doc.setFontSize(10);
+        doc.setTextColor(150, 150, 150);
+        doc.text('TITULAIRE DU BILLET', 20, 108);
+
+        doc.setFontSize(12);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(undefined, 'bold');
+        doc.text(ticket.holder_name, 20, 118);
+
+        doc.setFontSize(10);
+        doc.setTextColor(150, 150, 150);
+        doc.setFont(undefined, 'normal');
+        doc.text(`Email: ${ticket.holder_email}`, 20, 128);
+
+        // Infos du billet
+        doc.setFontSize(10);
+        doc.setTextColor(150, 150, 150);
+        doc.text('DÉTAILS DU BILLET', 20, 145);
+
+        doc.setFontSize(11);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(undefined, 'bold');
+        doc.text(`Type: ${ticket.ticket_type}`, 20, 155);
+        doc.text(`Montant: ${ticket.amount.toLocaleString('fr-FR')} FCFA`, 20, 165);
+        doc.text(`Référence: ${ticket.ticket_ref}`, 20, 175);
+
+        // Génération du QR code
+        const canvas = document.getElementById('ticket-qr-canvas');
+        const qrImage = canvas.toDataURL('image/png');
+        doc.addImage(qrImage, 'PNG', 125, 130, 60, 60);
+
+        // Footer avec border
+        doc.setDrawColor(124, 58, 237);
+        doc.setLineWidth(0.5);
+        doc.line(20, 205, 190, 205);
+
+        doc.setFontSize(9);
+        doc.setTextColor(150, 150, 150);
+        doc.setFont(undefined, 'normal');
+        doc.text('⚠️  Billet personnel — Non-transférable sauf via YourPass Resale', 105, 215, { align: 'center', maxWidth: 170 });
+        doc.text('Présentez le QR code à l\'entrée de l\'événement', 105, 222, { align: 'center' });
+        doc.text(`Généré le ${new Date().toLocaleString('fr-FR')}`, 105, 229, { align: 'center' });
+
+        doc.setTextColor(100, 100, 100);
+        doc.text('yourpass.bj — Billetterie Sécurisée', 105, 285, { align: 'center', fontSize: 8 });
+
+        // Télécharger le PDF
+        doc.save(`Billet-YourPass-${ticket.ticket_ref}.pdf`);
+        showToast('✅ Billet PDF téléchargé !', 'success');
+
+      } catch (error) {
+        console.error('Erreur PDF:', error);
+        showToast('Erreur lors de la génération du PDF', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
     }
 
     function shareTicket() {
-      const text = `Mon billet pour ${eventName} — YourPass 🎫`;
+      const ticket = window.currentTicket;
+      const event = window.currentEvent;
+      if (!ticket || !event) {
+        showToast('Données non disponibles', 'error');
+        return;
+      }
+
+      const text = `Mon billet pour ${event.title} — YourPass 🎫 ${window.location.href}`;
       if (navigator.share) {
-        navigator.share({ title: 'Mon billet YourPass', text, url: window.location.href });
+        navigator.share({ title: 'Mon billet YourPass', text });
       } else {
-        navigator.clipboard.writeText(window.location.href);
-        showToast('Lien copié !', 'success');
+        navigator.clipboard.writeText(text);
+        showToast('Lien copié dans le presse-papiers !', 'success');
       }
     }
   </script>

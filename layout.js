@@ -8,13 +8,27 @@ const protectedRoutes = {
   'paiement.html': ['user', 'organizer', 'admin']
 };
 
+// Helper to parse JWT without external library
+function getRoleFromToken(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    return JSON.parse(jsonPayload).user_role || 'user';
+  } catch (e) {
+    return 'guest';
+  }
+}
+
 async function initLayout() {
   const { data: { session } } = await supabase.auth.getSession();
   let role = 'guest';
   let userData = null;
 
   if (session) {
-    role = session.user.user_metadata?.account_type || 'user';
+    // P0: Zero-Trust RBAC - Read role from JWT Claim, not metadata
+    role = getRoleFromToken(session.access_token);
+    
     userData = {
       id: session.user.id,
       email: session.user.email,
@@ -32,11 +46,11 @@ async function initLayout() {
   
   if (protectedRoutes[path]) {
     if (!protectedRoutes[path].includes(role)) {
-      document.body.style.transition = 'opacity 0.3s ease';
-      document.body.style.opacity = '0';
-      setTimeout(() => {
-        window.location.href = 'index.html';
-      }, 300);
+      // P0 Kill-switch: Block execution immediately
+      console.error("Access Denied: Zero-Trust Violation");
+      document.documentElement.innerHTML = ""; // Clear DOM
+      window.stop();
+      window.location.href = 'index.html';
       return; 
     }
   }
@@ -257,4 +271,14 @@ function cleanup() {
 document.addEventListener('DOMContentLoaded', () => {
   cleanup();
   initLayout();
+  
+  // Universal Service Worker Registration for P0 Resilience
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(err => {
+        // Silent catch but logs in dev
+        console.warn('SW Registration failure', err);
+      });
+    });
+  }
 });

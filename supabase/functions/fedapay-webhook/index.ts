@@ -85,26 +85,38 @@ serve(async (req: any) => {
       return new Response(JSON.stringify({ message: "Ignored event" }), { status: 200 });
     }
 
-    const { data: order, error: orderErr } = await supabase
+    // 1. FRESHNESS CHECK (P0 Anti-Replay)
+    const eventTime = new Date(payload.created_at).getTime();
+    const now = Date.now();
+    const drift = Math.abs(now - eventTime);
+    if (drift > 5 * 60 * 1000) {
+      console.error(`Rejected stale webhook: drift ${drift}ms`);
+      return new Response('Stale Webhook', { status: 403 });
+    }
+
+    // 2. ATOMIC IDEMPOTENCE (P0 Anti-Double-Charge)
+    // Update only if pending. This is atomic.
+    const { data: updatedOrder, error: updateErr } = await supabase
       .from('orders')
-      .select('*, ticket_types(price, name), events(title, id, event_date, location, venue)')
+      .update({ 
+        status: 'paid', 
+        paid_at: new Date().toISOString() 
+      })
       .eq('fedapay_transaction_id', fedapayTransactionId)
+      .eq('status', 'pending')
+      .select('*, ticket_types(price, name), events(title, id, event_date, location, venue)')
       .single();
 
-    if (orderErr || !order) {
-      throw new Error(`Order not found for transaction ${fedapayTransactionId}`);
+    if (updateErr) {
+      // If error is not found, it means it's already paid or cancelled
+      if (updateErr.code === 'PGRST116') {
+        console.warn(`Order already processed or not pending: ${fedapayTransactionId}`);
+        return new Response('Already processed', { status: 200 });
+      }
+      throw updateErr;
     }
 
-    if (order.status === 'paid') {
-      return new Response('Already processed', { status: 200 });
-    }
-
-    const { error: markPaidErr } = await supabase
-      .from('orders')
-      .update({ status: 'paid', paid_at: new Date().toISOString() })
-      .eq('id', order.id);
-
-    if (markPaidErr) throw markPaidErr;
+    const order = updatedOrder;
 
     const ticketsToCreate = [];
     const attachments = [];

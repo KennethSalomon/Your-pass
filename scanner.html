@@ -225,16 +225,16 @@
 
         // Vérification Offline
         if (!navigator.onLine) {
-          queueOfflineScan(ticketRef);
+          queueOfflineScan(data);
           showStatus('status-used', '⏳ Mode Hors-Ligne', `Scan de <strong>${ticketRef}</strong> mis en attente. Il sera synchronisé au retour du réseau.`);
           btnRestart.style.display = 'inline-block';
           return;
         }
 
-        // Call Atomic RPC `validate_ticket`
+        // Call Atomic RPC `validate_ticket` with full P0 Audit Data
         try {
           const { data: result, error } = await supabase.rpc('validate_ticket', {
-            p_ticket_ref: ticketRef,
+            p_qr_data: data, // P0 Action: Sending the full JSON string for audit
             p_scanned_by: agentName,
             p_device_info: navigator.userAgent.substring(0, 100),
             p_location: 'Scanner Principal'
@@ -246,7 +246,7 @@
         } catch (networkError) {
           // S'il y a un timeout ou erreur fetch, on bascule en mode offline queue
           console.warn("Erreur réseau détectée, mise en attente du scan...", networkError);
-          queueOfflineScan(ticketRef);
+          queueOfflineScan(data);
           showStatus('status-used', '⏳ Réseau Instable', `Scan de <strong>${ticketRef}</strong> temporairement en attente.`);
         }
 
@@ -271,14 +271,17 @@
       } else if (result.status === 'cancelled') {
         showStatus('status-error', '🚫 Billet Annulé', `Ce billet a été annulé ou remboursé.<br><br><strong>Titulaire:</strong> ${result.holder_name}`);
         triggerHaptic(false);
+      } else if (result.status === 'tampered') {
+        showStatus('status-error', '☢️ FRAUDE DÉTECTÉE', `Ce QR code est une contrefaçon ou a été modifié illégalement.`);
+        triggerHaptic(false);
       }
     }
 
     // --- LOGIQUE OFFLINE & RESILIENCE ---
-    function queueOfflineScan(ticketRef) {
+    function queueOfflineScan(qrData) {
       let queue = JSON.parse(localStorage.getItem('yp_offline_scans') || '[]');
       queue.push({
-        ticketRef: ticketRef,
+        qrData: qrData,
         scannedAt: new Date().toISOString(),
         agent: agentName,
         device: navigator.userAgent.substring(0, 100)
@@ -298,7 +301,7 @@
       for (let s of queue) {
         try {
           const { error } = await supabase.rpc('validate_ticket', {
-            p_ticket_ref: s.ticketRef,
+            p_qr_data: s.qrData,
             p_scanned_by: s.agent + ' (Synchro différée)',
             p_device_info: s.device,
             p_location: 'Scanner Principal'

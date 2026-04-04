@@ -29,6 +29,42 @@ create table if not exists public.profiles (
 -- RLS
 alter table public.profiles enable row level security;
 
+-- 0. AUTH HOOK — Inject user_role in JWT
+-- Note: You'll need to enable this in the Supabase Dashboard:
+-- Auth -> Hooks -> Custom Access Token -> point to public.custom_access_token_hook
+create or replace function public.custom_access_token_hook(event jsonb)
+returns jsonb
+language plpgsql
+stable
+as $$
+declare
+  user_role text;
+  claims jsonb;
+begin
+  -- Fetch role from profiles
+  select account_type into user_role 
+  from public.profiles 
+  where id = (event->>'user_id')::uuid;
+
+  claims := event->'claims';
+
+  -- Inject claim
+  claims := jsonb_set(claims, '{user_role}', to_jsonb(coalesce(user_role, 'user')));
+
+  -- Update event
+  event := jsonb_set(event, '{claims}', claims);
+
+  return event;
+end;
+$$;
+
+-- RLS helper using JWT claim
+create or replace function public.get_user_role()
+returns text language sql stable as $$
+  select coalesce(auth.jwt() ->> 'user_role', 'guest');
+$$;
+
+-- RLS policies using JWT claim (Zero-Trust)
 create policy "profiles_select_own"
   on public.profiles for select
   using (auth.uid() = id);
@@ -38,22 +74,9 @@ create policy "profiles_update_own"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
--- Fonction sécurisée pour bypass RLS
-create or replace function public.is_admin()
-returns boolean
-language sql security definer
-set search_path = public
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and account_type = 'admin'
-  );
-$$;
-
--- Admins voient tout sans boucle infinie
 create policy "profiles_admin_all"
   on public.profiles for all
-  using ( public.is_admin() );
+  using ( public.get_user_role() = 'admin' );
 
 -- Auto-créer le profil à l'inscription
 create or replace function public.handle_new_user()
@@ -118,7 +141,7 @@ create policy "events_public_select"
 
 create policy "events_organizer_all"
   on public.events for all
-  using (auth.uid() = organizer_id);
+  using (public.get_user_role() in ('admin', 'organizer') and auth.uid() = organizer_id);
 
 -- ============================================================
 -- 3. TICKET TYPES (catégories de billets par événement)
@@ -147,6 +170,7 @@ create policy "ticket_types_public_select"
 create policy "ticket_types_organizer_all"
   on public.ticket_types for all
   using (
+    public.get_user_role() in ('admin', 'organizer') and
     exists (
       select 1 from public.events e
       where e.id = event_id and e.organizer_id = auth.uid()
@@ -236,10 +260,14 @@ create policy "tickets_select_own"
   on public.tickets for select
   using (auth.uid() = user_id);
 
+create policy "tickets_admin_select"
+  on public.tickets for select
+  using (public.get_user_role() in ('admin', 'organizer', 'agent'));
+
 create policy "tickets_agent_update"
   on public.tickets for update
-  using ( exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer')) )
-  with check ( exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer')) );
+  using ( public.get_user_role() in ('admin', 'organizer', 'agent') )
+  with check ( public.get_user_role() in ('admin', 'organizer', 'agent') );
 
 -- ============================================================
 -- 6. RESALES — Bourse aux billets
@@ -289,18 +317,18 @@ alter table public.scan_logs enable row level security;
 
 create policy "scan_logs_admin_select" 
   on public.scan_logs for select 
-  using (public.is_admin());
+  using (public.get_user_role() = 'admin');
 
 create policy "scan_logs_agent_insert" 
   on public.scan_logs for insert
   with check (
-    exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer', 'agent'))
+    public.get_user_role() in ('admin', 'organizer', 'agent')
   );
 
 create policy "scan_logs_agent_select" 
   on public.scan_logs for select
   using (
-    exists (select 1 from public.profiles where id = auth.uid() and account_type in ('admin', 'organizer'))
+    public.get_user_role() in ('admin', 'organizer')
   );
 
 -- ============================================================
@@ -369,19 +397,31 @@ create trigger tickets_updated_at before update on public.tickets
 -- ============================================================
 
 -- Validation atomique d'un ticket (utilisée par scanner.html)
-create or replace function public.validate_ticket(p_ticket_ref text, p_scanned_by text, p_device_info text, p_location text)
+-- p_qr_data: La payload complète du QR scanné pour audit cryptographique
+create or replace function public.validate_ticket(p_qr_data text, p_scanned_by text, p_device_info text, p_location text)
 returns jsonb
 language plpgsql security definer
 as $$
 declare
   v_ticket record;
   v_result text;
+  v_ticket_ref text;
 begin
-  -- Recherche du ticket et verrouillage de la ligne pour éviter la double validation
-  select * into v_ticket from public.tickets where ticket_ref = p_ticket_ref for update;
+  -- Extraction de la référence du JSON p_qr_data (format attendu: {"r": "REF", "s": "SIG"})
+  begin
+    v_ticket_ref := (p_qr_data::jsonb)->>'r';
+  exception when others then
+    v_ticket_ref := p_qr_data; -- Fallback si texte brut
+  end;
+
+  -- Recherche du ticket et verrouillage
+  select * into v_ticket from public.tickets where ticket_ref = v_ticket_ref for update;
   
   if not found then
     v_result := 'invalid';
+  elsif v_ticket.qr_data != p_qr_data then
+    -- FAIL: Tentative de fraude (modification du contenu du QR)
+    v_result := 'tampered';
   elsif v_ticket.status = 'used' then
     v_result := 'already_used';
   elsif v_ticket.status != 'valid' then
@@ -393,17 +433,13 @@ begin
     where id = v_ticket.id;
   end if;
 
-  -- Ajout du log dans tous les cas
-  begin
-    insert into public.scan_logs (ticket_id, ticket_ref, event_id, scanned_by, result, device_info, location)
-    values (v_ticket.id, p_ticket_ref, v_ticket.event_id, p_scanned_by, v_result, p_device_info, p_location);
-  exception when others then
-    raise notice 'Log insert failed';
-  end;
+  -- Journalisation
+  insert into public.scan_logs (ticket_id, ticket_ref, event_id, scanned_by, result, device_info, location, notes)
+  values (v_ticket.id, v_ticket_ref, v_ticket.event_id, p_scanned_by, v_result, p_device_info, p_location, 'Audit cryptographique: ' || v_result);
 
   return json_build_object(
     'status', v_result,
-    'ticket_ref', p_ticket_ref,
+    'ticket_ref', v_ticket_ref,
     'holder_name', v_ticket.holder_name,
     'ticket_type', v_ticket.ticket_type
   );

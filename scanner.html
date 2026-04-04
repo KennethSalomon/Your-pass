@@ -226,6 +226,8 @@
         // Vérification Offline
         if (!navigator.onLine) {
           queueOfflineScan(data);
+          // [BONUS FIX] Affiche le badge offline pour informer l'organisateur
+          YP.showOfflineScanBadge && YP.showOfflineScanBadge(document.body);
           showStatus('status-used', '⏳ Mode Hors-Ligne', `Scan de <strong>${ticketRef}</strong> mis en attente. Il sera synchronisé au retour du réseau.`);
           btnRestart.style.display = 'inline-block';
           return;
@@ -247,6 +249,8 @@
           // S'il y a un timeout ou erreur fetch, on bascule en mode offline queue
           console.warn("Erreur réseau détectée, mise en attente du scan...", networkError);
           queueOfflineScan(data);
+          // [BONUS FIX] Affiche le badge offline pour informer l'organisateur
+          YP.showOfflineScanBadge && YP.showOfflineScanBadge(document.body);
           showStatus('status-used', '⏳ Réseau Instable', `Scan de <strong>${ticketRef}</strong> temporairement en attente.`);
         }
 

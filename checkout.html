@@ -538,7 +538,7 @@
             }
         }
 
-        // Apply promo code
+        // Apply promo code — Via RPC (Zero-Trust)
         window.applyPromoCode = async function () {
             const promoCodeInput = document.getElementById('promoCode');
             const promoCode = promoCodeInput.value.trim().toUpperCase();
@@ -549,27 +549,25 @@
             }
 
             try {
-                // Validation sécurisée en interrogeant directement la table promo_codes
+                // [SECURITY FIX] Utilise la RPC validate_promo_code au lieu de select direct
+                // Cela empêche le contournement des politiques RLS
                 const { data, error } = await supabase
-                    .from('promo_codes')
-                    .select('discount_percent')
-                    .eq('code', promoCode)
-                    .eq('active', true)
-                    .single();
+                    .rpc('validate_promo_code', { p_code: promoCode });
 
-                if (error || !data) {
-                    console.error("Promo error:", error);
-                    showPromoMessage('Code promo invalide ou expiré', 'error');
+                if (error || !data || !data.valid) {
+                    console.error("Promo RPC error:", error || `Invalid code`);
+                    showPromoMessage(data?.message || 'Code promo invalide ou expiré', 'error');
                     return;
                 }
 
-                const discountPercent = data.discount_percent;
+                // data.valid === true et data.discount_percent contient la réduction
+                const discountPercent = data.discount_percent || 0;
                 discountAmount = Math.round((orderData.unitPrice * orderData.quantity) * discountPercent);
                 calculateTotalPrice();
                 showPromoMessage(`Code appliqué ! ${discountPercent * 100}% de réduction`, 'success');
                 promoCodeInput.disabled = true; // Verrouiller après application
             } catch (err) {
-                console.error("Promo error", err);
+                console.error("Promo RPC error", err);
                 showPromoMessage('Erreur lors de la validation du code', 'error');
             }
         }

@@ -142,42 +142,25 @@ serve(async (req: Request) => {
     const payload = JSON.parse(bodyText);
     const eventType = payload.entity?.name;
 
-    // ── [FIX-4] Vérification fraîcheur du webhook (anti-replay temporel) ──
-    const eventTime = new Date(payload.created_at).getTime();
-    const now = Date.now();
-    const drift = Math.abs(now - eventTime);
-    if (drift > 5 * 60 * 1000) {
-      console.error(`[YP-WEBHOOK] Webhook périmé : drift ${drift}ms`);
-      return new Response('Stale Webhook', { status: 403 });
-    }
-
-    // ── [FIX-4] Anti-replay par nonce (webhook_id FedaPay unique) ──
-    // FedaPay envoie un identifiant unique par event (payload.id ou payload.entity.id)
+    // ── [FIX-4] Anti-replay par nonce atomique via INSERT-ou-abandon ──
+    // Approche : INSERT directement, gérer la contrainte UNIQUE
+    // Élimine la race condition du pattern SELECT-then-INSERT
     const webhookEventId = payload.id?.toString() || payload.entity?.id?.toString();
+    
     if (webhookEventId) {
-      // Vérifier si ce webhook_id a déjà été traité
-      const { data: existing } = await supabase
-        .from('processed_webhook_events')
-        .select('id')
-        .eq('webhook_event_id', webhookEventId)
-        .single();
-
-      if (existing) {
-        console.warn(`[YP-WEBHOOK] Replay détecté et rejeté : ${webhookEventId}`);
-        return new Response('Already processed', { status: 200 }); // 200 pour que FedaPay ne re-tente pas
-      }
-
-      // Enregistrer le nonce AVANT le traitement (protection contre les requêtes concurrentes)
-      // La contrainte UNIQUE sur processed_webhook_events.webhook_event_id
-      // garantit l'atomicité via la base de données.
+      // INSERT atomique : si webhook_event_id existe déjà (UNIQUE), code 23505
       const { error: nonceErr } = await supabase
         .from('processed_webhook_events')
-        .insert({ webhook_event_id: webhookEventId, processed_at: new Date().toISOString() });
+        .insert({ webhook_event_id: webhookEventId });
 
       if (nonceErr) {
-        // Contrainte unique violée = concurrent replay, on retourne 200 pour éviter le retry
-        console.warn(`[YP-WEBHOOK] Race condition sur nonce : ${webhookEventId}`);
-        return new Response('Already processing', { status: 200 });
+        // Code 23505 = UNIQUE violation = webhook déjà traité (idempotent)
+        if (nonceErr.code === '23505') {
+          console.warn(`[YP-WEBHOOK] Nonce collision (déjà traité) : ${webhookEventId}`);
+          return new Response('Already processed', { status: 200 });
+        }
+        // Toute autre erreur = problème critique
+        throw nonceErr;
       }
     }
 

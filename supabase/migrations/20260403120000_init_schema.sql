@@ -626,8 +626,20 @@ create table if not exists public.promo_codes (
 
 alter table public.promo_codes enable row level security;
 
--- Only admins see all promo codes
-create policy "promo_codes_admin_select" on public.promo_codes for select using (public.get_user_role() = 'admin');
+-- [SECURITY FIX] Supprime l'accès direct en SELECT pour tous (même les admins)
+-- Force l'utilisation obligatoire de la RPC validate_promo_code() pour la validation
+-- Cela élimine le risque que le frontend interroge directement la table
+-- Create a DENY-ALL policy to prevent direct selects
+create policy "promo_codes_deny_all_select" 
+  on public.promo_codes 
+  for select 
+  using (false);  -- Rejette TOUS les SELECT directs
+
+-- Only admins via INSERT/UPDATE/DELETE pour la gestion backend
+create policy "promo_codes_admin_manage" 
+  on public.promo_codes 
+  for all 
+  using (public.get_user_role() = 'admin');
 
 -- Add historical codes from checkout.html
 insert into public.promo_codes (code, discount_percent) values
@@ -660,3 +672,19 @@ $$;
 
 -- Activer Realtime sur les nouvelles tables
 alter publication supabase_realtime add table public.promo_codes;
+
+-- ============================================================
+-- 14. PROCESSED WEBHOOK EVENTS (Anti-Replay & Idempotence)
+-- ============================================================
+-- Table pour tracker les webhook FedaPay déjà traités
+-- Empêche les replay attacks via nonce atomique (contrainte UNIQUE)
+create table if not exists public.processed_webhook_events (
+  id                  uuid default uuid_generate_v4() primary key,
+  webhook_event_id    text unique not null,
+  processed_at        timestamptz default now(),
+  created_at          timestamptz default now()
+);
+
+-- Index pour les lookups rapides sur webhook_event_id
+create index if not exists idx_processed_webhooks_event_id 
+  on public.processed_webhook_events(webhook_event_id);

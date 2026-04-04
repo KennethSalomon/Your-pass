@@ -99,6 +99,26 @@
       pointer-events: none;
       z-index: 9998;
     }
+
+    #qr-container {
+      width: 110px;
+      height: 110px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(124, 58, 237, 0.15);
+      flex-shrink: 0;
+      position: relative;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ticket-qr-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
   </style>
 </head>
 
@@ -151,10 +171,9 @@
         <hr class="ticket-divider">
 
         <div class="ticket-bottom">
-          <!-- QR CODE -->
-          <div style="flex-shrink:0; position:relative;">
-            <canvas id="ticket-qr-canvas"
-              style="width:110px; height:110px; background:white; border-radius:12px; display:block; box-shadow:0 8px 24px rgba(124, 58, 237, 0.15);"></canvas>
+          <!-- QR CODE CANVAS -->
+          <div id="qr-container">
+            <canvas id="ticket-qr-canvas"></canvas>
           </div>
           <div style="flex:1; text-align:left; margin-left: 12px;">
             <div

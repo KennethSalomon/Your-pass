@@ -83,13 +83,24 @@
       font-size: .88rem;
       font-weight: 700;
     }
-    #ticket-qr-canvas {
+    #qr-container {
       width: 110px;
       height: 110px;
-      background: white;
       border-radius: 12px;
-      display: block;
+      overflow: hidden;
       box-shadow: 0 8px 24px rgba(124, 58, 237, 0.15);
+      flex-shrink: 0;
+      position: relative;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ticket-qr-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
     .confetti { position: fixed; pointer-events: none; z-index: 9998; }
   </style>
@@ -133,7 +144,7 @@
 
       <div class="ticket-bottom">
         <!-- QR CODE CANVAS -->
-        <div style="flex-shrink:0; position:relative;">
+        <div id="qr-container">
           <canvas id="ticket-qr-canvas"></canvas>
         </div>
         <div style="flex:1; text-align:left; margin-left:12px;">
@@ -150,8 +161,8 @@
 
     <!-- ACTIONS -->
     <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px;">
-      <button class="btn btn-primary btn-lg" onclick="downloadTicket()">
-        <i class="fa-solid fa-download"></i> Télécharger
+      <button class="btn btn-primary btn-lg" onclick="downloadTicketPDF()" id="btn-download-pdf">
+        <i class="fa-solid fa-file-pdf"></i> Télécharger PDF
       </button>
       <button class="btn btn-ghost btn-lg" onclick="shareTicket()">
         <i class="fa-solid fa-share-nodes"></i> Partager
@@ -162,22 +173,13 @@
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:28px;">
       <div style="background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.2); border-radius:12px; padding:16px; text-align:left;">
         <div style="font-size:1.2rem; margin-bottom:6px;">📧</div>
-        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Email envoyé</div>
-        <div style="font-size:.75rem; color:var(--text-dim);">Votre billet est dans votre boîte mail.</div>
+        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;" id="email-status">Préparation...</div>
+        <div style="font-size:.75rem; color:var(--text-dim);">Votre billet sera envoyé par email.</div>
       </div>
       <div style="background:rgba(124,58,237,.06); border:1px solid rgba(124,58,237,.2); border-radius:12px; padding:16px; text-align:left;">
         <div style="font-size:1.2rem; margin-bottom:6px;">💼</div>
-        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Dans votre Wallet</div>
-        <div style="font-size:.75rem; color:var(--text-dim);">Retrouvez ce billet dans Mon Wallet.</div>
-      </div>
-    </div>
-
-    <!-- REMBOURSEMENT RAPPEL -->
-    <div style="background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.2); border-radius:12px; padding:16px 20px; margin-top:16px; display:flex; gap:12px; align-items:flex-start; text-align:left;">
-      <div style="font-size:1.2rem; flex-shrink:0;">💡</div>
-      <div>
-        <div style="font-size:.85rem; font-weight:600; color:var(--accent); margin-bottom:4px;">Rappel — Remboursement J-2</div>
-        <div style="font-size:.78rem; color:var(--text-muted);">Vous pouvez annuler et obtenir un remboursement intégral jusqu'au <strong style="color:var(--text);">13 Mars 2025 à minuit</strong>.</div>
+        <div style="font-size:.82rem; font-weight:600; margin-bottom:4px;">Dans votre Profil</div>
+        <div style="font-size:.75rem; color:var(--text-dim);">Retrouvez ce billet dans votre compte.</div>
       </div>
     </div>
 
@@ -190,13 +192,217 @@
   </div>
 </div>
 
-<script type="module" src="/main.js"></script>
-<script>
-  // Generate QR
-  const qrEl = document.getElementById('ticket-qr');
-  if (qrEl && qrEl.dataset.qr) generateQRCode(qrEl, qrEl.dataset.qr);
+<script src="https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script type="module">
+  import { supabase } from './supabase-client.js';
 
-  // Confetti animation
+  // Récupérer les paramètres de l'URL
+  const params = new URLSearchParams(window.location.search);
+  const txId = params.get('id');
+
+  const ticketCard = document.getElementById('ticket-card');
+
+  async function loadTicketData() {
+    if (!txId) {
+      showTicket(null);
+      return;
+    }
+
+    try {
+      // Attendre max 10 secondes le webhook (5 tentatives × 2s)
+      let ticket = null;
+      for (let i = 0; i < 5; i++) {
+        const { data } = await supabase
+          .from('tickets')
+          .select('*, events(title, event_date, location)')
+          .eq('payment_id', txId)
+          .limit(1);
+
+        if (data && data.length > 0) {
+          ticket = data[0];
+          break;
+        }
+        await new Promise(r => setTimeout(r, 2000));
+      }
+
+      showTicket(ticket);
+    } catch (err) {
+      console.error('Erreur:', err);
+      showTicket(null);
+    }
+  }
+
+  function showTicket(ticket) {
+    if (!ticket) {
+      ticketCard.style.display = 'none';
+      return;
+    }
+
+    ticketCard.style.display = 'block';
+    window.currentTicket = ticket;
+    window.currentEvent = ticket.events;
+
+    document.getElementById('ticket-event').textContent = ticket.events.title;
+    document.getElementById('ticket-time').textContent = new Date(ticket.events.event_date).toLocaleString('fr-FR');
+    document.getElementById('ticket-type').textContent = ticket.ticket_type;
+    document.getElementById('ticket-price').textContent = `${ticket.amount.toLocaleString('fr-FR')} FCFA`;
+    document.getElementById('ticket-ref').textContent = ticket.ticket_ref;
+    document.getElementById('ticket-holder').textContent = ticket.holder_name;
+
+    // Rendu du vrai QR code
+    const canvas = document.getElementById('ticket-qr-canvas');
+    if (ticket.qr_data) {
+      QRCode.toCanvas(canvas, ticket.qr_data, {
+        width: 110,
+        margin: 1,
+        color: { dark: '#0F0A1E', light: '#FFFFFF' }
+      }, function (error) {
+        if (error) console.error(error);
+      });
+    }
+
+    document.getElementById('email-status').textContent = 'Envoyé par email';
+    setTimeout(launchConfetti, 500);
+  }
+
+  async function downloadTicketPDF() {
+    if (!window.currentTicket || !window.currentEvent) {
+      showToast('Données du billet non disponibles.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-download-pdf');
+    const originalHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Génération...';
+
+    try {
+      const { jsPDF } = window;
+      const ticket = window.currentTicket;
+      const event = window.currentEvent;
+
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      // Fond luxe
+      doc.setFillColor(15, 10, 30);
+      doc.rect(0, 0, 210, 297, 'F');
+
+      // En-tête
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(28);
+      doc.setFont(undefined, 'bold');
+      doc.text('YourPass', 105, 25, { align: 'center' });
+
+      doc.setFontSize(12);
+      doc.setTextColor(167, 139, 250);
+      doc.setFont(undefined, 'normal');
+      doc.text('Billetterie Digitale du Bénin', 105, 35, { align: 'center' });
+
+      // Titre événement
+      doc.setFontSize(18);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont(undefined, 'bold');
+      const eventTitle = event.title.substring(0, 45);
+      doc.text(eventTitle, 105, 50, { align: 'center', maxWidth: 180 });
+
+      // Ligne de séparation
+      doc.setDrawColor(124, 58, 237);
+      doc.setLineWidth(0.5);
+      doc.line(20, 60, 190, 60);
+
+      // Infos événement
+      doc.setFontSize(11);
+      doc.setTextColor(200, 200, 200);
+      doc.setFont(undefined, 'normal');
+
+      doc.text(`📍 Lieu: ${event.location}`, 20, 72);
+      const dateStr = new Date(event.event_date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      doc.text(`📅 Date: ${dateStr}`, 20, 82);
+      const timeStr = new Date(event.event_date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      doc.text(`🕐 Heure: ${timeStr}`, 20, 92);
+
+      // Infos titulaire
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      doc.text('TITULAIRE DU BILLET', 20, 108);
+
+      doc.setFontSize(12);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont(undefined, 'bold');
+      doc.text(ticket.holder_name, 20, 118);
+
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      doc.setFont(undefined, 'normal');
+      doc.text(`Email: ${ticket.holder_email}`, 20, 128);
+
+      // Infos billet
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      doc.text('DÉTAILS DU BILLET', 20, 145);
+
+      doc.setFontSize(11);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont(undefined, 'bold');
+      doc.text(`Type: ${ticket.ticket_type}`, 20, 155);
+      doc.text(`Montant: ${ticket.amount.toLocaleString('fr-FR')} FCFA`, 20, 165);
+      doc.text(`Référence: ${ticket.ticket_ref}`, 20, 175);
+
+      // QR code
+      const canvas = document.getElementById('ticket-qr-canvas');
+      const qrImage = canvas.toDataURL('image/png');
+      doc.addImage(qrImage, 'PNG', 125, 130, 60, 60);
+
+      // Footer
+      doc.setDrawColor(124, 58, 237);
+      doc.setLineWidth(0.5);
+      doc.line(20, 205, 190, 205);
+
+      doc.setFontSize(9);
+      doc.setTextColor(150, 150, 150);
+      doc.setFont(undefined, 'normal');
+      doc.text('⚠️  Billet personnel — Non-transférable sauf via YourPass Resale', 105, 215, { align: 'center', maxWidth: 170 });
+      doc.text('Présentez le QR code à l\'entrée de l\'événement', 105, 222, { align: 'center' });
+      doc.text(`Généré le ${new Date().toLocaleString('fr-FR')}`, 105, 229, { align: 'center' });
+
+      doc.setTextColor(100, 100, 100);
+      doc.text('yourpass.bj — Billetterie Sécurisée', 105, 285, { align: 'center', fontSize: 8 });
+
+      doc.save(`Billet-YourPass-${ticket.ticket_ref}.pdf`);
+      showToast('✅ Billet PDF téléchargé !', 'success');
+
+    } catch (error) {
+      console.error('Erreur PDF:', error);
+      showToast('Erreur lors de la génération du PDF', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalHTML;
+    }
+  }
+
+  function shareTicket() {
+    if (!window.currentTicket || !window.currentEvent) {
+      showToast('Données non disponibles', 'error');
+      return;
+    }
+
+    const ticket = window.currentTicket;
+    const event = window.currentEvent;
+    const text = `Mon billet pour ${event.title} — YourPass 🎫 ${window.location.href}`;
+    
+    if (navigator.share) {
+      navigator.share({ title: 'Mon billet YourPass', text });
+    } else {
+      navigator.clipboard.writeText(text);
+      showToast('Lien copié dans le presse-papiers !', 'success');
+    }
+  }
+
   function launchConfetti() {
     const colors = ['#7C3AED', '#A78BFA', '#F59E0B', '#10B981', '#EC4899'];
     for (let i = 0; i < 60; i++) {
@@ -222,26 +428,14 @@
   const style = document.createElement('style');
   style.textContent = `
     @keyframes confetti-fall {
-      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      0%   { transform: translateY(0) rotate(0deg);    opacity: 1; }
       100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
     }
   `;
   document.head.appendChild(style);
   setTimeout(launchConfetti, 1200);
 
-  function downloadTicket() {
-    showToast('Téléchargement en cours...', 'info');
-    setTimeout(() => showToast('Billet téléchargé ! 🎫', 'success'), 1500);
-  }
-
-  function shareTicket() {
-    if (navigator.share) {
-      navigator.share({ title: 'Mon billet YourPass', text: 'Je serai au Cotonou Sound Festival !', url: window.location.href });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Lien copié !', 'success');
-    }
-  }
+  loadTicketData();
 </script>
   <script type="module" src="layout.js"></script>
 </body>
